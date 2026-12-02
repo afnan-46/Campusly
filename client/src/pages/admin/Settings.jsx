@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
+import SmsCard from '../../components/SmsCard';
 import { ChangePassword, FormAlert, ListEditor, useSave } from '../../components/Modal';
 import { Async } from '../../components/ui';
 import { api } from '../../lib/api';
@@ -47,12 +49,22 @@ export default function Settings() {
               <button className="btn mt" disabled={busy} onClick={() => save({ locations: s.locations }, 'Places saved.')}>Save places</button>
             </section>
           </div>
+          <section className="card card-pad sec">
+            <h2><Icon name="send" size={18} /> SMS alerts for {s.shortName}</h2>
+            <p className="hint mt-xs">When this is on, people who saved a mobile number also get a text about important events. <Link className="link" to="/sms-log">See the SMS log</Link></p>
+            <p className="mt"><span className={`dotline ${s.sms.enabled ? 'ok' : 'grey'}`}>{s.sms.enabled ? 'On' : 'Off'}</span></p>
+            <button className="btn ghost mt" disabled={busy} onClick={() => save({ sms: { enabled: !s.sms.enabled } }, s.sms.enabled ? 'SMS alerts are off.' : 'SMS alerts are on.')}>{s.sms.enabled ? 'Turn off' : 'Turn on'}</button>
+          </section>
+          <div className="sec"><SmsCard /></div>
           <div className="sec"><ChangePassword /></div>
         </>
       )}
     </Async>
   );
 }
+
+// Settings for students, teachers and office staff.
+export const MySettings = () => <SmsCard />;
 
 // The Campusly owner's own account page.
 export function Account() {

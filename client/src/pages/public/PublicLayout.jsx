@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import Logo from '../../components/Logo';
+import ThemeButton from '../../components/ThemeButton';
 
 // Header and footer shared by the public pages (before signing in).
 export default function PublicLayout() {
@@ -14,6 +15,7 @@ export default function PublicLayout() {
             <NavLink to="/apply/status">Check application</NavLink>
           </nav>
           <div className="pub-cta">
+            <ThemeButton />
             <Link className="btn ghost sm" to="/login">Sign in</Link>
             <Link className="btn sm" to="/apply">Apply for Campusly</Link>
           </div>

@@ -47,7 +47,7 @@ export default function Pricing() {
                     <div key={p.key} className={`plan${p.popular ? ' pop' : ''}`}>
                       {p.popular && <span className="badge">Most chosen</span>}
                       <h3>{p.name}</h3>
-                      <p className="for">{p.bestFor}</p>
+                      <p className="for">{p.bestFor}{p.features.campusServer ? '. Campus-server option available' : ''}</p>
                       <div className="price"><b>{taka(perMonth)}</b><span>per month</span></div>
                       <p className="bill">{c.months === 1 ? 'Billed every month' : `${taka(total)} billed every ${c.months === 6 ? '6 months' : 'year'}`}</p>
                       <ul>

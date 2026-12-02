@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const store = require('../store');
 const { hashPassword } = require('./users');
 const { notify } = require('./notify');
+const { PHONE_RE, normalisePhone } = require('./sms');
 const { defaultsFor } = require('../config/terms');
 const {
   planByKey, cycleByKey, priceFor, addMonths, addDays, accessOf, TRIAL_DAYS, METHOD_LABEL,
@@ -10,7 +11,6 @@ const {
 
 const clean = (v, max = 80) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, max);
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
-const PHONE_RE = /^(\+?88)?01[3-9]\d{8}$/;
 const TRX_RE = /^[A-Za-z0-9]{8,12}$/;
 
 // A first password that is easy to read out over the phone. The person must change it on first sign-in.
@@ -85,7 +85,7 @@ async function approveApplication(app, by) {
   const password = tempPassword();
   const admin = {
     id: store.newId(), institutionId: inst.id, role: 'admin', name: app.contact.name, email: app.contact.email,
-    phone: app.contact.phone, title: app.contact.designation || 'Administrator', status: 'active',
+    phone: normalisePhone(app.contact.phone), smsAlerts: true, title: app.contact.designation || 'Administrator', status: 'active',
     passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
   };
   store.db.users.push(admin);

@@ -7,8 +7,9 @@
     "dev": "concurrently -k -n api,web -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "build": "npm run build --prefix client",
     "start": "npm run build --prefix client && npm start --prefix server",
+    "campus": "node scripts/campus.js",
     "reset": "npm run reset --prefix server",
-    "install-all": "npm install --ignore-scripts && npm install --prefix server --ignore-scripts && npm install --prefix client --ignore-scripts",
+    "install-all": "npm install --ignore-scripts && cd server && npm install --ignore-scripts && cd ../client && npm install --ignore-scripts",
     "seed": "npm run reset --prefix server"
   },
   "devDependencies": {

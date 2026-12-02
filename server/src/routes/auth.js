@@ -7,6 +7,7 @@ const { hashPassword, checkPassword, toPublic, instPublic, instAccess } = requir
 const { planByKey } = require('../config/plans');
 const { requireAuth, signToken } = require('../middleware/auth');
 const { HttpError, ah } = require('../utils/http');
+const { normalisePhone, setPhone } = require('../utils/sms');
 const { TERMS } = require('../config/terms');
 
 const router = express.Router();
@@ -152,6 +153,24 @@ router.post('/register', authLimiter, ah(async (req, res) => {
 
 // GET /api/auth/me
 router.get('/me', requireAuth, (req, res) => res.json({ user: toPublic(req.user) }));
+
+// PATCH /api/auth/me  { phone, smsAlerts }  Your own mobile number and SMS switch. An empty phone removes it.
+router.patch('/me', requireAuth, (req, res) => {
+  const u = req.user;
+  const { phone, smsAlerts } = req.body || {};
+  if (!u.institutionId) throw new HttpError(403, 'SMS alerts are for institution accounts.');
+  if (smsAlerts !== undefined && typeof smsAlerts !== 'boolean') throw new HttpError(400, 'Choose on or off for SMS alerts.');
+  if (phone !== undefined) {
+    const clean = normalisePhone(phone);
+    if (String(phone || '').trim() && !clean) {
+      throw new HttpError(400, 'Please fix the highlighted fields.', { phone: 'Enter a Bangladeshi mobile number, for example 01712345678.' });
+    }
+    setPhone(u, clean);
+  }
+  if (smsAlerts !== undefined) u.smsAlerts = smsAlerts;
+  store.save();
+  res.json({ user: toPublic(u) });
+});
 
 // POST /api/auth/password  { current, password }  Change your own password.
 router.post('/password', requireAuth, ah(async (req, res) => {

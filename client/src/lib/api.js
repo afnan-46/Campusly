@@ -33,8 +33,8 @@ export function clearCache() {
     Object.keys(localStorage).filter((k) => k.startsWith(CACHE) || k === OUTBOX || k === 'campusly-me').forEach((k) => localStorage.removeItem(k));
   } catch { /* ignore */ }
 }
-function cachePut(path, data) {
-  if (!cacheOwner || path.startsWith('/auth/') || path.startsWith('/public/')) return;
+export function cachePut(path, data) {
+  if (!cacheOwner || path.includes('?after=') || path.startsWith('/auth/') || path.startsWith('/public/')) return;
   try { localStorage.setItem(cacheKey(path), JSON.stringify({ at: Date.now(), data })); } catch { /* storage full */ }
 }
 function cacheGet(path) {
@@ -48,22 +48,27 @@ export const outbox = {
   add(item) { const l = outbox.list(); l.push({ ...item, queuedAt: Date.now() }); outbox.save(l); },
   count() { return outbox.list().filter((i) => i.owner === cacheOwner).length; },
 };
-// Sends reports that were written offline. Returns how many went through.
+// Sends reports and messages that were written offline. An item without a path is a report.
+// Returns how many went through, and why any message was refused.
 export async function flushOutbox() {
   const items = outbox.list();
   const mine = items.filter((i) => i.owner === cacheOwner);
   let sent = 0;
+  const refused = [];
   for (const it of mine) {
     try {
-      await api('/reports', { method: 'POST', body: it.body });
+      await api(it.path || '/reports', { method: 'POST', body: it.body });
       sent += 1;
       outbox.save(outbox.list().filter((x) => x.queuedAt !== it.queuedAt));
     } catch (e) {
       if (e.status === 0) break; // still offline
+      // Messages carry a clientId, so they can safely be tried again after a server problem.
+      if (it.path && e.status >= 500) break;
+      if (it.path) refused.push(e.message);
       outbox.save(outbox.list().filter((x) => x.queuedAt !== it.queuedAt)); // the server refused it: drop it
     }
   }
-  return sent;
+  return { sent, refused };
 }
 
 export async function api(path, { method = 'GET', body, form } = {}) {

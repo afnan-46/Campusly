@@ -2,14 +2,15 @@
 const express = require('express');
 const store = require('../store');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { hashPassword, toPublic } = require('../utils/users');
+const { hashPassword, instAccess, toPublic } = require('../utils/users');
 const { HttpError, ah } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instUsers, instUser, termsOf } = require('../utils/scope');
 const { ACTIVE_APPT } = require('../config/constants');
-const { isPast } = require('../utils/time');
-const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor, accessOf } = require('../config/plans');
+const { isPast, fmtDate, fmtTime } = require('../utils/time');
+const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor } = require('../config/plans');
 const { tempPassword, readPayment, paymentOut } = require('../utils/company');
+const { normalisePhone, setPhone, sendSms } = require('../utils/sms');
 const bcrypt = require('bcryptjs');
 
 const router = express.Router();
@@ -20,6 +21,8 @@ const SID_RE = /^[A-Za-z0-9][A-Za-z0-9\-/. ]{1,23}$/;
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 const clean = (v, max = 80) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, max);
 const byName = (a, b) => a.name.localeCompare(b.name);
+// Never contains the password itself: SMS texts are kept in the log.
+const tempPasswordSms = (inst) => `Campusly: a temporary password was set for your ${inst.name.slice(0, 50)} account. Get it from your admin, then choose your own.`;
 const instCourses = (req) => store.db.courses.filter((c) => c.institutionId === req.inst.id);
 
 // ---------- Overview ----------
@@ -145,6 +148,10 @@ function readPerson(req, body, role, existing) {
     if (!EMAIL_RE.test(p.email)) errs.email = 'Enter a valid email. They sign in with it.';
     p.title = clean(body.title);
   }
+  if (body.phone !== undefined) {
+    p.phone = normalisePhone(body.phone);
+    if (!p.phone && clean(body.phone)) errs.phone = 'Enter a Bangladeshi mobile number, for example 01712345678, or leave it empty.';
+  }
   if (p.email && !errs.email && taken('email', p.email)) errs.email = 'Another account already uses this email.';
   if (role === 'faculty') p.room = clean(body.room, 40);
   if (role === 'staff') {
@@ -167,9 +174,11 @@ router.post('/people', ah(async (req, res) => {
     id: store.newId(), institutionId: req.inst.id, role: body.role, ...p, status: 'active',
     passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
   };
+  setPhone(user, user.phone || '');
   if (body.role === 'faculty') user.hours = [];
   store.db.users.push(user);
-  notify(user.id, `Welcome to Campusly at ${req.inst.name}. Your account was created by ${req.user.name}.`, '/');
+  notify(user.id, `Welcome to Campusly at ${req.inst.name}. Your account was created by ${req.user.name}.`, '/',
+    { sms: tempPasswordSms(req.inst) });
   store.save();
   // The temporary password is shown once, so the admin can hand it over.
   res.status(201).json({ person: personOut(req, user), temporaryPassword: password });
@@ -181,6 +190,7 @@ router.patch('/people/:id', (req, res) => {
   if (!u) throw new HttpError(404, 'Person not found.');
   const p = readPerson(req, req.body || {}, u.role, u);
   Object.assign(u, p);
+  if (p.phone !== undefined) setPhone(u, p.phone);
   store.save();
   res.json({ person: personOut(req, u) });
 });
@@ -194,6 +204,7 @@ router.post('/people/:id/password', ah(async (req, res) => {
   const password = given || tempPassword();
   u.passwordHash = await hashPassword(password);
   u.mustChangePassword = true;
+  sendSms(u, tempPasswordSms(req.inst));
   store.save();
   res.json({ message: `New temporary password set for ${u.name}. They must change it when they sign in.`, temporaryPassword: password });
 }));
@@ -210,8 +221,9 @@ router.delete('/people/:id', (req, res) => {
     .filter((a) => (a.studentId === u.id || a.facultyId === u.id) && ACTIVE_APPT.includes(a.status) && !isPast(a.date, a.time))
     .forEach((a) => {
       a.status = 'Cancelled';
-      if (a.studentId !== u.id) notify(a.studentId, `Your meeting with ${u.name} was cancelled because the account was removed.`, '/appointments?tab=past');
-      if (a.facultyId !== u.id) notify(a.facultyId, `${u.name}'s booking was cancelled because the account was removed.`, '/schedule');
+      const sms = `Campusly: your meeting with ${u.name.slice(0, 40)} on ${fmtDate(a.date)} at ${fmtTime(a.time)} was cancelled.`;
+      if (a.studentId !== u.id) notify(a.studentId, `Your meeting with ${u.name} was cancelled because the account was removed.`, '/appointments?tab=past', { sms });
+      if (a.facultyId !== u.id) notify(a.facultyId, `${u.name}'s booking was cancelled because the account was removed.`, '/schedule', { sms });
     });
   if (u.role === 'faculty') {
     db.courses.filter((c) => c.institutionId === req.inst.id && c.facultyId === u.id).forEach((c) => { c.facultyId = null; });
@@ -378,12 +390,13 @@ router.patch('/categories', (req, res) => {
 
 const settingsOut = (inst) => ({
   name: inst.name, shortName: inst.shortName, city: inst.city, type: inst.type, groups: inst.groups, locations: inst.locations,
+  sms: { enabled: !!(inst.sms && inst.sms.enabled) },
 });
 
 // GET /api/admin/settings
 router.get('/settings', (req, res) => res.json({ settings: settingsOut(req.inst) }));
 
-// PATCH /api/admin/settings  { city, groups: [], locations: [] }  The name is set by the Campusly owner.
+// PATCH /api/admin/settings  { city, groups: [], locations: [], sms: { enabled } }  The name is set by the Campusly owner.
 router.patch('/settings', (req, res) => {
   const inst = req.inst;
   const b = req.body || {};
@@ -395,8 +408,23 @@ router.patch('/settings', (req, res) => {
     inst.groups = groups;
   }
   if (b.locations !== undefined) inst.locations = list(b.locations, 100);
+  if (b.sms !== undefined) inst.sms = { enabled: !!b.sms && b.sms.enabled === true };
   store.save();
   res.json({ settings: settingsOut(inst) });
+});
+
+// ---------- SMS log ----------
+
+// GET /api/admin/sms-log  The last 50 texts. Those about anonymous reports are left out.
+router.get('/sms-log', (req, res) => {
+  const list = store.db.smsLog.filter((s) => s.institutionId === req.inst.id && !s.hidden)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50);
+  res.json({
+    entries: list.map((s) => ({
+      id: s.id, name: (store.userById(s.userId) || {}).name || 'Removed account', to: s.to, text: s.text,
+      status: s.status, provider: s.provider, createdAt: s.createdAt,
+    })),
+  });
 });
 
 // ---------- Sign-up approvals ----------
@@ -495,6 +523,12 @@ function checkImportRows(req, role, rows) {
     if (email && !errors.includes('Email is not valid')) {
       if (users.some((u) => (u.email || '').toLowerCase() === email) || seenEmail.has(email)) errors.push('Email already used by another account');
     }
+    if (r.phone) {
+      // Excel drops the first 0 of a number, so 1712345678 is read as 01712345678.
+      const phone = normalisePhone(r.phone) || normalisePhone(`0${r.phone}`);
+      if (phone) r.phone = phone;
+      else errors.push('Mobile number is not valid (in Excel, format the column as Text)');
+    }
     if (!errors.length) {
       if (r.sid) seenSid.add(r.sid.toLowerCase());
       if (email) seenEmail.add(email);
@@ -530,7 +564,9 @@ router.post('/people/import', express.json({ limit: '4mb' }), ah(async (req, res
         courses: [],
       });
     } else Object.assign(user, { title: r.title || 'Teacher', room: r.room || '', hours: [] });
+    setPhone(user, r.phone || '');
     store.db.users.push(user);
+    sendSms(user, tempPasswordSms(req.inst));
     created.push({ name: user.name, sid: user.sid || '', email: user.email, password });
   }
   store.save();
@@ -609,7 +645,7 @@ function billingOut(req) {
   const payments = store.db.payments.filter((p) => p.institutionId === inst.id)
     .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map(paymentOut);
   return {
-    access: accessOf(inst), subscription: inst.subscription || null,
+    access: instAccess(inst), subscription: inst.subscription || null,
     plan: planByKey(s.plan), cycle: cycleByKey(s.cycle),
     limits: limitsOut(req), payments, payTo: PAY_TO,
     plans: PLANS.map((p) => ({ ...p, prices: Object.fromEntries(CYCLES.map((c) => [c.key, priceFor(p.key, c.key)])) })),

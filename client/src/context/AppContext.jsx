@@ -66,9 +66,10 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!user || !online) return;
     if (!outbox.count()) return;
-    flushOutbox().then((n) => {
+    flushOutbox().then(({ sent: n, refused }) => {
       setQueued(outbox.count());
-      if (n) { toast(n === 1 ? 'Your saved report was sent.' : `${n} saved reports were sent.`); setLiveTick((t) => t + 1); }
+      if (n) { toast(n === 1 ? 'Your saved item was sent.' : `${n} saved items were sent.`); setLiveTick((t) => t + 1); }
+      if (refused.length) toast(`A saved message was not sent. ${refused[0]}`);
     });
   }, [user, online, toast]);
 

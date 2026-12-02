@@ -30,6 +30,9 @@ function loadOwned(req, field) {
   return a;
 }
 
+// The SMS version of an appointment message. Names are cut so it stays under 160 characters.
+const smsAbout = (who, did, a) => `Campusly: ${who.slice(0, 40)} ${did} the meeting on ${fmtDate(a.date)} at ${fmtTime(a.time)}. Open Campusly for details.`;
+
 const sortDT = (a, b) => (a.date + a.time).localeCompare(b.date + b.time);
 
 // GET /api/appointments
@@ -88,7 +91,8 @@ router.patch('/:id/cancel', requireRole('student'), (req, res) => {
   const a = loadOwned(req, 'studentId');
   if (!ACTIVE_APPT.includes(a.status) || isPast(a.date, a.time)) throw new HttpError(400, 'Only upcoming appointments can be cancelled.');
   a.status = 'Cancelled';
-  notify(a.facultyId, `${req.user.name} cancelled the ${what(a, req.inst)} on ${fmtDate(a.date)} at ${fmtTime(a.time)}.`, '/schedule');
+  notify(a.facultyId, `${req.user.name} cancelled the ${what(a, req.inst)} on ${fmtDate(a.date)} at ${fmtTime(a.time)}.`, '/schedule',
+    { sms: smsAbout(req.user.name, 'cancelled', a) });
   store.save();
   res.json({ appointment: serialize(a) });
 });
@@ -107,14 +111,16 @@ const facultyName = (a) => store.userById(a.facultyId).name;
 
 router.patch('/:id/accept', requireRole('faculty'), (req, res) => {
   const a = facultyAction(req, ['Pending'], 'future', (x) => { x.status = 'Confirmed'; });
-  notify(a.studentId, `${facultyName(a)} confirmed your ${what(a, req.inst)} on ${fmtDate(a.date)} at ${fmtTime(a.time)}.`, '/appointments');
+  notify(a.studentId, `${facultyName(a)} confirmed your ${what(a, req.inst)} on ${fmtDate(a.date)} at ${fmtTime(a.time)}.`, '/appointments',
+    { sms: smsAbout(facultyName(a), 'confirmed', a) });
   store.save();
   res.json({ appointment: serialize(a) });
 });
 
 router.patch('/:id/decline', requireRole('faculty'), (req, res) => {
   const a = facultyAction(req, ['Pending'], 'future', (x) => { x.status = 'Declined'; x.note = noteOf(req); });
-  notify(a.studentId, `${facultyName(a)} declined your request for ${fmtDate(a.date)}${a.note ? `: ${a.note}` : '. Please pick another time.'}`, '/appointments?tab=past');
+  notify(a.studentId, `${facultyName(a)} declined your request for ${fmtDate(a.date)}${a.note ? `: ${a.note}` : '. Please pick another time.'}`, '/appointments?tab=past',
+    { sms: smsAbout(facultyName(a), 'declined', a) });
   store.save();
   res.json({ appointment: serialize(a) });
 });

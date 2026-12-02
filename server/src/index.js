@@ -11,6 +11,9 @@ const morgan = require('morgan');
 const store = require('./store');
 const { UPLOAD_DIR } = require('./middleware/upload');
 const { seedDatabase } = require('./seed');
+const { closeInterrupted } = require('./utils/sms');
+const { warnExpiringPlans } = require('./utils/expiry');
+const { isCampus, withoutWebFonts, printAddresses } = require('./utils/campus');
 
 const app = express();
 const isProd = process.env.NODE_ENV === 'production';
@@ -30,6 +33,7 @@ app.use('/api/faculty', require('./routes/faculty'));
 app.use('/api/appointments', require('./routes/appointments'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/messages', require('./routes/messages'));
 app.use('/api/insights', require('./routes/insights'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/public', require('./routes/public'));
@@ -39,8 +43,16 @@ app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
 // After "npm run build", the server also serves the React app.
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
+  const indexFile = path.join(clientDist, 'index.html');
+  let sendPage = (req, res) => res.sendFile(indexFile);
+  if (isCampus()) {
+    // No internet: send the page without the web fonts.
+    const page = withoutWebFonts(fs.readFileSync(indexFile, 'utf8'));
+    sendPage = (req, res) => res.type('html').send(page);
+    app.get(['/', '/index.html'], sendPage);
+  }
   app.use(express.static(clientDist));
-  app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  app.get('*', sendPage);
 }
 
 // Turns thrown errors into JSON the React app can show.
@@ -71,11 +83,17 @@ async function start() {
     console.log('No data yet: adding demo institutions, accounts and sample data.');
     await seedDatabase();
   }
+  closeInterrupted();
+  warnExpiringPlans();
+  setInterval(warnExpiringPlans, 60 * 60 * 1000);
   const port = Number(process.env.PORT) || 5000;
-  app.listen(port, () => {
+  const onListen = () => {
     console.log(`Campusly API on http://localhost:${port}`);
     console.log(`MongoDB database: ${store.name}`);
-  });
+    if (isCampus()) printAddresses(port);
+  };
+  if (isCampus()) app.listen(port, '0.0.0.0', onListen);
+  else app.listen(port, onListen);
 }
 
 if (require.main === module) {

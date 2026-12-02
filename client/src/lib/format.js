@@ -60,6 +60,9 @@ export const subFor = (u) => ({
 export const nextFreeShort = (f) => (f && f.nextFree ? `${fmtDate(f.nextFree.date)} at ${fmtTime(f.nextFree.time)}` : 'no free slots this week');
 export const hoursSorted = (hours = []) => [...hours].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
 
+// Numbers are stored as 8801712345678; people know them as 01712345678.
+export const localPhone = (p) => String(p || '').replace(/^\+?88(?=01)/, '');
+
 // Money in taka, e.g. ৳5,000
 export const taka = (n) => `৳${Number(n || 0).toLocaleString('en-IN')}`;
 export const fmtDay = (iso) => { if (!iso) return ''; const d = new Date(iso); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };

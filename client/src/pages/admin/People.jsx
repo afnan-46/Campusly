@@ -8,7 +8,7 @@ import { Async, Empty } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { useApp } from '../../context/AppContext';
-import { initials } from '../../lib/format';
+import { initials, localPhone } from '../../lib/format';
 import { roleLabel } from '../../lib/terms';
 
 const ROLES = ['student', 'faculty', 'staff', 'admin'];
@@ -21,7 +21,7 @@ function PersonForm({ role, person, courses, onClose, onSaved, onCreated }) {
   const [f, setF] = useState(() => ({
     name: person?.name || '', email: person?.email || '', password: '',
     sid: person?.sid || '', dept: person?.dept || meta?.programs?.[0] || '', advisorId: person?.advisorId || '', courses: person?.courses || [],
-    title: person?.title || '', room: person?.room || '', office: person?.office || meta?.depts?.[0] || '',
+    title: person?.title || '', room: person?.room || '', office: person?.office || meta?.depts?.[0] || '', phone: localPhone(person?.phone),
   }));
   const [run, busy, errs, msg] = useSave();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -50,6 +50,8 @@ function PersonForm({ role, person, courses, onClose, onSaved, onCreated }) {
             ? <div className="field"><label htmlFor="p-sid">{t.sid}</label><input id="p-sid" type="text" value={f.sid} onChange={set('sid')} placeholder={`e.g. ${t.sidExample}`} /><FieldErr errs={errs} k="sid" /></div>
             : <div className="field"><label htmlFor="p-mail">Email</label><input id="p-mail" type="text" value={f.email} onChange={set('email')} placeholder="name@example.edu" /><FieldErr errs={errs} k="email" /></div>}
         </div>
+        <div className="field"><label htmlFor="p-phone">Mobile number <span className="muted">(optional, for SMS alerts)</span></label>
+          <input id="p-phone" type="text" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01712345678" autoComplete="off" /><FieldErr errs={errs} k="phone" /></div>
         {role === 'student' && (
           <>
             <div className="form-grid three">
@@ -147,7 +149,7 @@ export default function People() {
   const pending = state.data?.people.pending || [];
   const limits = state.data?.people.limits;
   const shown = useMemo(() => all.filter((p) => p.role === role)
-    .filter((p) => `${p.name} ${p.email} ${p.sid || ''} ${p.dept || ''} ${p.office || ''} ${p.title || ''}`.toLowerCase().includes(q.trim().toLowerCase())), [all, role, q]);
+    .filter((p) => `${p.name} ${p.email} ${p.sid || ''} ${p.dept || ''} ${p.office || ''} ${p.title || ''} ${localPhone(p.phone)}`.toLowerCase().includes(q.trim().toLowerCase())), [all, role, q]);
   const close = () => { setModal(null); if (params.get('add')) { params.delete('add'); setParams(params, { replace: true }); } };
   const saved = () => { close(); state.reload(); refreshMeta(); };
   const pickRole = (r) => setParams(r === 'pending' ? { tab: 'pending' } : { role: r }, { replace: true });
@@ -163,7 +165,8 @@ export default function People() {
     try { const d = await api('/admin/pending/approve-all', { method: 'POST', body: {} }); toast(`${d.approved} approved${d.left ? `, ${d.left} left (plan limit reached)` : ''}.`); state.reload(); } catch (e) { toast(e.message); }
   }
 
-  function sub(p) {
+  const sub = (p) => [subMain(p), localPhone(p.phone)].filter(Boolean).join(', ');
+  function subMain(p) {
     if (p.role === 'student') return `${p.sid}, ${p.dept}`;
     if (p.role === 'staff') return `${p.office}${p.title ? `, ${p.title}` : ''}`;
     return [p.email, p.title].filter(Boolean).join(', ');

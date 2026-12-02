@@ -166,7 +166,9 @@ router.post('/:code/advance', requireRole('staff', 'admin'), (req, res) => {
   const note = noteOf(req);
   r.status = next;
   addHistory(r, next, note, r.dept);
-  notify(r.reporterId, `${r.code} is now ${next.toLowerCase()}${note ? `: ${note}` : '.'}`, '/reports');
+  // An anonymous reporter still gets the SMS, but it stays off the admin's SMS log: the number would reveal who they are.
+  notify(r.reporterId, `${r.code} is now ${next.toLowerCase()}${note ? `: ${note}` : '.'}`, '/reports',
+    { sms: `Campusly: your report ${r.code} is now ${next.toLowerCase()}. Open Campusly for details.`, hidden: r.anonymous });
   store.save();
   res.json({ report: serialize(r, req.user) });
 });

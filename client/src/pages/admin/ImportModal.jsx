@@ -25,10 +25,10 @@ export default function ImportModal({ role, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const input = useRef();
 
-  const header = isStudent ? ['Name', 'Student ID', 'Email', t.group, 'Advisor'] : ['Name', 'Email', 'Title', 'Room'];
+  const header = isStudent ? ['Name', 'Student ID', 'Email', t.group, 'Advisor', 'Phone'] : ['Name', 'Email', 'Title', 'Room', 'Phone'];
   const example = isStudent
-    ? [['Rina Das', t.sidExample, '', (meta?.programs || [''])[0], ''], ['Karim Uddin', '', '', (meta?.programs || [''])[0], '']]
-    : [['Mahmud Hasan', 'mahmud@school.edu.bd', 'Assistant Teacher', 'Room 12']];
+    ? [['Rina Das', t.sidExample, '', (meta?.programs || [''])[0], '', ''], ['Karim Uddin', '', '', (meta?.programs || [''])[0], '', '']]
+    : [['Mahmud Hasan', 'mahmud@school.edu.bd', 'Assistant Teacher', 'Room 12', '']];
   example.forEach((r) => { if (isStudent && !r[1]) r[1] = `${t.sidExample.slice(0, -1)}2`; });
 
   async function pick(file) {
@@ -70,6 +70,7 @@ export default function ImportModal({ role, onClose, onDone }) {
             <input ref={input} type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => pick(e.target.files[0])} />
             <button className="btn mt-s" disabled={busy} onClick={() => input.current.click()}>{busy ? 'Reading…' : 'Choose file'}</button>
           </div>
+          <p className="hint mt-s">Phone is optional, for example 01712345678.</p>
           {isStudent && <p className="hint mt-s">{t.group} must match one already set up in Settings. Advisor is optional: use the {t.advisor.toLowerCase()}'s email or full name.</p>}
         </>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import Logo from './Logo';
+import ThemeButton from './ThemeButton';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/api';
 import { fmtStamp, initials, shortDate, subFor } from '../lib/format';
@@ -10,11 +11,11 @@ import { roleLabel } from '../lib/terms';
 // [path, long label, short label (phone), icon, main?]  "main" items stay on the phone's bottom bar; the rest go under "More".
 function navFor(role, t) {
   return {
-    student: [['/', 'Home', 'Home', 'home', 1], ['/advisor', `My ${t.advisor.toLowerCase()}`, t.advisor.split(' ')[0], 'advisor', 1], ['/instructors', `${t.instructor}s`, t.courses, 'course', 1], ['/appointments', 'Appointments', 'Bookings', 'cal', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1]],
-    faculty: [['/', 'Home', 'Home', 'home', 1], ['/schedule', 'Schedule', 'Schedule', 'cal', 1], ['/hours', 'Office hours', 'Hours', 'clock', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1]],
-    staff: [['/queue', 'Reports', 'Reports', 'inbox', 1], ['/insights', 'Insights', 'Insights', 'chart', 1]],
+    student: [['/', 'Home', 'Home', 'home', 1], ['/advisor', `My ${t.advisor.toLowerCase()}`, t.advisor.split(' ')[0], 'advisor', 1], ['/instructors', `${t.instructor}s`, t.courses, 'course', 1], ['/appointments', 'Appointments', 'Bookings', 'cal', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
+    faculty: [['/', 'Home', 'Home', 'home', 1], ['/schedule', 'Schedule', 'Schedule', 'cal', 1], ['/hours', 'Office hours', 'Hours', 'clock', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
+    staff: [['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     admin: [['/', 'Overview', 'Home', 'home', 1], ['/people', 'People', 'People', 'users', 1], ['/courses', t.courses, t.courses, 'course'], ['/join-codes', 'Class codes', 'Codes', 'key'], ['/offices', 'Offices', 'Offices', 'building'],
-      ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet', 1], ['/settings', 'Settings', 'Settings', 'settings']],
+      ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet', 1], ['/sms-log', 'SMS log', 'SMS', 'send'], ['/settings', 'Settings', 'Settings', 'settings']],
     company: [['/', 'Overview', 'Home', 'home', 1], ['/applications', 'Applications', 'Inbox', 'inbox', 1], ['/institutions', 'Institutions', 'Schools', 'university', 1], ['/payments', 'Payments', 'Payments', 'wallet', 1], ['/team', 'Team', 'Team', 'users'], ['/account', 'My account', 'Account', 'key']],
   }[role === 'superadmin' ? 'company' : role];
 }
@@ -27,21 +28,20 @@ function titleFor(path, role, t) {
     '/queue': role === 'admin' ? 'Reports from every office' : 'Reports', '/insights': 'Insights',
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
-    '/payments': 'Payments', '/team': 'Team',
+    '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
   }[path] || '';
 }
 
-function toggleTheme() {
-  const root = document.documentElement;
-  const cur = root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const next = cur === 'dark' ? 'light' : 'dark';
-  root.dataset.theme = next;
-  try { localStorage.setItem('campusly-theme', next); } catch { /* ignore */ }
-}
-
 // Waiting-work counts shown on the nav.
-function useBadges(user, liveTick, path) {
+function useBadges(user, liveTick, path, notifs) {
   const [badges, setBadges] = useState({});
+  const [unread, setUnread] = useState(0);
+  // Follows the notification poll, which also runs right after a thread is read.
+  useEffect(() => {
+    let live = true;
+    if (user.institution) api('/messages').then((d) => live && setUnread(d.unread)).catch(() => {});
+    return () => { live = false; };
+  }, [user, path, notifs]);
   useEffect(() => {
     let live = true;
     if (user.role === 'faculty') {
@@ -55,7 +55,7 @@ function useBadges(user, liveTick, path) {
     }
     return () => { live = false; };
   }, [user, liveTick, path]);
-  return badges;
+  return { ...badges, '/messages': unread };
 }
 
 export default function Shell() {
@@ -70,10 +70,12 @@ export default function Shell() {
   const [snap, setSnap] = useState([]);
   const panel = useRef();
   const lastMe = useRef(0);
-  const badges = useBadges(user, liveTick, loc.pathname);
+  const badges = useBadges(user, liveTick, loc.pathname, notifs);
   const items = navFor(user.role, t);
   const mainItems = items.filter((i) => i[4]);
-  const moreItems = items.filter((i) => !i[4]);
+  // Students, teachers and office staff reach Settings from the top bar on phones, so they need no More menu.
+  const topSettings = ['student', 'faculty', 'staff'].includes(user.role);
+  const moreItems = topSettings ? [] : items.filter((i) => !i[4]);
 
   useEffect(() => { document.body.classList.toggle('company', isCompany); return () => document.body.classList.remove('company'); }, [isCompany]);
   useEffect(() => { setOpen(false); setMore(false); window.scrollTo(0, 0); }, [loc.pathname]);
@@ -136,7 +138,7 @@ export default function Shell() {
         </div>
       </aside>
       <div className="main">
-        {!online && <div className="offline-bar" role="status"><Icon name="offline" size={15} />You are offline. You can read pages you opened before.{queued ? ` ${queued} saved ${queued === 1 ? 'report' : 'reports'} will be sent when you are back.` : ''}</div>}
+        {!online && <div className="offline-bar" role="status"><Icon name="offline" size={15} />You are offline. You can read pages you opened before.{queued ? ` ${queued} saved ${queued === 1 ? 'item' : 'items'} will be sent when you are back.` : ''}</div>}
         <header className="topbar">
           <div><div className="crumb">{isCompany ? 'Campusly company portal' : inst ? `${inst.name}, ${role.toLowerCase()}` : ''}</div><h1>{titleFor(loc.pathname, user.role, t)}</h1></div>
           <div className="top-actions">
@@ -144,7 +146,8 @@ export default function Shell() {
             <button className="icon-btn" data-bell onClick={bell} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>
               <Icon name="bell" />{unread ? <span className="dot">{unread}</span> : null}
             </button>
-            <button className="icon-btn" onClick={toggleTheme} aria-label="Switch between light and dark theme"><Icon name="moon" /></button>
+            <ThemeButton />
+            {topSettings && <button className="icon-btn m-only" onClick={() => nav('/settings')} aria-label="Settings"><Icon name="settings" /></button>}
             <button className="icon-btn m-only" onClick={logout} aria-label="Sign out"><Icon name="out" /></button>
             {open && (
               <div className="notif" role="region" aria-label="Notifications" ref={panel}>

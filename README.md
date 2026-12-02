@@ -6,6 +6,7 @@ Campusly is sold to institutions as a monthly subscription. Students and teacher
 * **Frontend:** React 18, React Router, Vite (installable PWA, works offline for saved pages)
 * **Backend:** Node.js, Express, JWT, bcrypt, Multer
 * **Database:** MongoDB
+* **Phone app:** Expo (React Native), for students, teachers and office staff
 
 ## What is inside
 
@@ -17,40 +18,53 @@ Campusly is sold to institutions as a monthly subscription. Students and teacher
 | Company portal: applications, institutions, payments, revenue, team | Campusly owner and office staff | `/company` |
 | Institution admin: people, Excel/CSV import, join codes, sign-up approvals, billing | School / college / university admin | after sign-in |
 | Student, teacher and office staff screens | Institution members | after sign-in |
+| Phone app | Students, teachers and office staff | [mobile/README.md](mobile/README.md) |
 
 Plans: **Starter ৳2,000**, **Standard ৳5,000**, **Premium ৳12,000** per month.
 6 months −10%, 12 months −15%. 14-day free trial. Payment by bKash or Nagad transaction ID.
 
-## Run it on your computer
+## Install and run (Windows)
 
-You need **Node.js 18+** and **MongoDB** running locally
-(MongoDB Community Server, optionally with MongoDB Compass to look at the data).
+You need **Node.js 18+** (22.13+ for the phone app) and **MongoDB Community Server** running on the computer.
+MongoDB Compass is optional, to look at the data.
 The default address is `mongodb://127.0.0.1:27017/campusly`.
 
-```bash
-npm run install-all     # installs root, server and client (no loops)
-npm run build           # builds the client
-npm start               # starts the API and serves the site on http://localhost:5000
-```
+Open the `campusly` folder in VS Code, then **Terminal > New Terminal**. Run one step at a time:
 
-For development with auto reload (API on 5000, site on 5173):
+1. Install everything (once, with internet):
 
-```bash
-npm run dev
-```
+   ```
+   npm run install-all
+   ```
+
+2. Build the site and start the server:
+
+   ```
+   npm start
+   ```
+
+3. Open http://localhost:5000
+
+To stop it, press **Ctrl + C**.
+
+For development with auto reload, use `npm run dev` instead of step 2 and open http://localhost:5173 (the API runs on 5000).
 
 To use another MongoDB (for example Atlas), copy `server/.env.example` to `server/.env`
-and set `MONGO_URI`. Also set a long random `JWT_SECRET` before going live.
+and set `MONGO_URI`. Before going live, also set a long random `JWT_SECRET` and `DEMO_MODE=false`.
+Keep `server/.env` private.
 
-### Demo data
+### Demo accounts
 
-The first start fills an empty database with demo data. To wipe and refill it: `npm run seed`.
+The first start fills an empty database with demo data. 
+**`npm run seed` deletes all current data** and fills the database with demo data again.
 
 | Who | Sign in with | Password |
 |-----|--------------|----------|
 | Campusly owner | `owner@campusly.com.bd` at **Campusly staff login** | `owner123` |
 | Campusly office staff | `rina@campusly.com.bd` / `imran@campusly.com.bd` | `company123` |
 | EWU admin | `admin@ewubd.edu` | `admin123` |
+| Teacher | `mahfuz.rahman@ewubd.edu` | `faculty123` |
+| Office staff | `itsupport@ewubd.edu` | `staff123` |
 | Student | `2023-1-60-145` | `student123` |
 | Class code to join | `CSE26A` | |
 
@@ -59,6 +73,7 @@ The first start fills an empty database with demo data. To wipe and refill it: `
 * Extract the zip into a **single** folder. Do not leave `campusly\campusly` nested.
 * Use `npm run install-all`, not plain `npm install` in the root. It installs each part once
   and skips install scripts, which avoids the endless-install loop.
+* Do not run `npm audit fix`. It can install versions that do not fit together.
 * If port 5000 is busy, set `PORT=5055` in `server/.env`.
 
 ## How subscriptions work
@@ -76,6 +91,83 @@ Pages you have opened are saved on the device and stay readable without internet
 Problem reports written offline are queued and sent when the connection returns.
 The app can be installed to the home screen from the browser menu.
 
-## Not built yet (planned)
+## SMS alerts
 
-SMS alerts, a native Android app, and Bluetooth / Wi-Fi Direct messaging for campuses with no internet.
+Off by default. To use them:
+
+1. The admin turns them on in **Settings**.
+2. Each person saves a mobile number in their own **Settings**, or the admin adds it in **People** or the Excel import.
+3. The admin sees every text in the **SMS log**.
+
+The server settings are in `server/.env`:
+
+| Setting | What it does |
+|---|---|
+| `SMS_PROVIDER=simulated` | The default. Sends nothing, only fills the SMS log |
+| `SMS_PROVIDER=http` | Sends real SMS through your provider |
+| `SMS_API_URL` | The provider's address, with or without placeholders |
+| `SMS_API_KEY` | The provider's key. Keep it only in `server/.env` |
+| `SMS_SENDER_ID` | The sender name or number from the provider |
+
+Examples are in `server/.env.example`. The server console shows phone numbers with the middle digits hidden.
+
+## Messages
+
+Students message their advisor and course instructors, teachers message their students, and office staff and admins
+can message anyone in the institution. Students and teachers can answer an office or admin that wrote to them first.
+Messages written offline are sent when the connection returns.
+
+## Campus-server mode
+
+Run Campusly on one computer inside the campus, with no internet: `npm run campus`, or double-click
+`start-campus-server.bat`. Full guide: [docs/CAMPUS_SERVER.md](docs/CAMPUS_SERVER.md).
+
+## Mobile app
+
+A phone app in the `mobile` folder. It runs in the free **Expo Go** app, with no Mac and no Apple Developer account.
+Step-by-step guide for iPhone: [mobile/README.md](mobile/README.md).
+
+## Nearby messages (UNTESTED)
+
+A page in the phone app for messages between phones without internet. **The Bluetooth code is written and connected, but it has never run on a real phone.** It needs an installed app, not Expo Go.
+In Expo Go these messages go through the Campusly server, or wait on the phone until it can be reached.
+What exists and how to try it: [mobile/NEARBY.md](mobile/NEARBY.md).
+
+## What is tested and what is not
+
+Checked on 3 December 2026 on one Windows computer, with temporary test databases.
+
+**Tested, passed**
+
+| What | Result |
+|---|---|
+| Server tests for SMS, Messages and campus-server mode: `npm test --prefix server` | 31 of 31 |
+| Client build: `npm run build` | No errors |
+| Website in a desktop browser (Edge) | 19 of 19 |
+| Phone app in a desktop browser, at phone size | 27 of 27 |
+| API check with the phone app's requests: `npm run check-api` in `mobile` | All OK |
+| Nearby and Bluetooth logic with a pretend server and pretend phones: `npm test` in `mobile` | 15 of 15 |
+| iPhone bundle: `npx expo export --platform ios` | No errors |
+
+The website check covered: public pages; sign-in as student, teacher, admin and owner; booking and accepting an
+appointment; a report with a photo; the mobile number and SMS settings; the simulated SMS log; Messages; the Excel import
+preview; plan prices; and a renewal payment that the owner can see.
+
+The server tests need MongoDB running. They use their own temporary database, not `campusly`.
+
+**Not tested**
+
+* **Most of the phone app on a real phone.** On an iPhone it opened in Expo Go and connected to the server. Nothing else was confirmed there, and Android was not tried. The list to try is in [mobile/README.md](mobile/README.md).
+* **Bluetooth messages.** The logic was run only with pretend phones.
+* **Real SMS.** No provider was connected.
+* **Real payments.** The company team checks the bKash or Nagad transaction ID by hand.
+* Campus-server mode with a real router and many phones.
+* Many users at the same time, MongoDB Atlas, and online hosting.
+* Saving an Excel import (only the preview was checked this time), and the owner confirming a payment.
+* Browsers other than Edge.
+
+**Known issues**
+
+* The server marks changes as saved before MongoDB confirms them. If MongoDB fails at that moment, the last changes can be lost.
+* A report written offline on the website is dropped if the server refuses it later.
+* The **All reports** button on the admin home page is hard to see in light mode.

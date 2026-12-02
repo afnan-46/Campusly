@@ -5,7 +5,7 @@ import { Async } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { useApp } from '../../context/AppContext';
-import { fmtDay, taka } from '../../lib/format';
+import { fmtDay, localPhone, taka } from '../../lib/format';
 import { typeLabel } from '../../lib/terms';
 
 const stateOf = (i) => {
@@ -41,7 +41,7 @@ function Detail({ inst: first, owner, onClose }) {
         <dt>Open reports</dt><dd>{i.counts.openReports}</dd>
         <dt>Paid so far</dt><dd>{taka(i.totalPaid)}</dd>
         {i.suspendReason && <><dt>Paused because</dt><dd>{i.suspendReason}</dd></>}
-        <dt>Admins</dt><dd>{i.admins.map((a) => <div key={a.id}>{a.name}, {a.email}{a.phone ? `, ${a.phone}` : ''}</div>)}</dd>
+        <dt>Admins</dt><dd>{i.admins.map((a) => <div key={a.id}>{a.name}, {a.email}{a.phone ? `, ${localPhone(a.phone)}` : ''}</div>)}</dd>
       </dl>
       {owner ? (
         <>

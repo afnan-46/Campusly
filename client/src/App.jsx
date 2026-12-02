@@ -16,6 +16,7 @@ import StudentHome from './pages/student/StudentHome';
 import Advisor from './pages/student/Advisor';
 import Instructors from './pages/student/Instructors';
 import Appointments from './pages/student/Appointments';
+import Messages from './pages/Messages';
 import Reports from './pages/Reports';
 import ReportForm from './pages/ReportForm';
 import FacultyHome from './pages/faculty/FacultyHome';
@@ -29,7 +30,8 @@ import Courses from './pages/admin/Courses';
 import Offices from './pages/admin/Offices';
 import JoinCodes from './pages/admin/JoinCodes';
 import Billing from './pages/admin/Billing';
-import Settings, { Account } from './pages/admin/Settings';
+import Settings, { Account, MySettings } from './pages/admin/Settings';
+import SmsLog from './pages/admin/SmsLog';
 import CompanyHome from './pages/company/CompanyHome';
 import Applications from './pages/company/Applications';
 import Institutions from './pages/company/Institutions';
@@ -61,6 +63,8 @@ function RoleRoutes({ role }) {
         <Route path="/queue" element={<Queue />} />
         <Route path="/insights" element={<Insights />} />
         <Route path="/billing" element={<Billing />} />
+        <Route path="/messages" element={<Messages />} />
+        <Route path="/sms-log" element={<SmsLog />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
@@ -71,6 +75,8 @@ function RoleRoutes({ role }) {
       <Route element={<Shell />}>
         <Route path="/queue" element={<Queue />} />
         <Route path="/insights" element={<Insights />} />
+        <Route path="/messages" element={<Messages />} />
+        <Route path="/settings" element={<MySettings />} />
         <Route path="*" element={<Navigate to="/queue" replace />} />
       </Route>
     );
@@ -83,8 +89,10 @@ function RoleRoutes({ role }) {
       {role === 'student' && <Route path="/appointments" element={<Appointments />} />}
       {role === 'faculty' && <Route path="/schedule" element={<Schedule />} />}
       {role === 'faculty' && <Route path="/hours" element={<Hours />} />}
+      <Route path="/messages" element={<Messages />} />
       <Route path="/reports" element={<Reports />} />
       <Route path="/reports/new" element={<ReportForm />} />
+      <Route path="/settings" element={<MySettings />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   );

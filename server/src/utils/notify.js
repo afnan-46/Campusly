@@ -1,9 +1,12 @@
 const store = require('../store');
+const { sendSms } = require('./sms');
 
 // Adds a notification. The caller saves the store afterwards.
-function notify(to, text, link = '/') {
+// Pass { sms: 'short text' } to send an SMS as well. Only the few important events do.
+function notify(to, text, link = '/', { sms, hidden } = {}) {
   if (!to) return;
   store.db.notifications.push({ id: store.newId(), to, text, link, read: false, createdAt: store.now() });
+  if (sms) sendSms(store.userById(to), sms, { hidden });
 }
 
 // Tell everyone who works in an office of this institution, plus its admins.

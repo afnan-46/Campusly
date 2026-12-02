@@ -25,6 +25,8 @@ function toPublic(u) {
     out.title = u.title || (u.role === 'superadmin' ? 'Owner' : 'Company staff');
     return out;
   }
+  out.phone = u.phone || '';
+  out.smsAlerts = !!u.phone && u.smsAlerts !== false;
   const inst = store.instById(u.institutionId);
   out.institution = instPublic(inst);
   out.access = instAccess(inst);

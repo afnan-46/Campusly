@@ -1,0 +1,19 @@
+# Render Blueprint: one-click deploy of Campusly (API + website in one service).
+# Needs a MongoDB Atlas connection string; see DEPLOY.md.
+services:
+  - type: web
+    name: campusly
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MONGO_URI
+        sync: false            # paste your Atlas connection string in the Render dashboard
+      - key: JWT_SECRET
+        generateValue: true    # Render creates a long random secret
+      - key: APP_TZ
+        value: Asia/Dhaka
+      - key: DEMO_MODE
+        value: "true"          # set to "false" before real customers use it
+      - key: SMS_PROVIDER
+        value: simulated

@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "Campusly",
+    "slug": "campusly",
+    "scheme": "campusly",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Campusly connects to the Campusly server on your campus Wi-Fi.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E2231A",
+        "foregroundImage": "./assets/icon.png"
+      },
+      "package": "com.campusly.mobile",
+      "blockedPermissions": [
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Campusly uses the camera to scan the server address.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Campusly lets you add a photo to a report.",
+          "cameraPermission": "Campusly uses the camera to scan the server address and to add a photo to a report.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "munim-bluetooth",
+        {
+          "bluetoothAlwaysUsageDescription": "Campusly uses Bluetooth to send and receive messages with people near you when there is no internet.",
+          "bluetoothPeripheralUsageDescription": "Campusly uses Bluetooth to send and receive messages with people near you when there is no internet.",
+          "bluetoothBackground": false,
+          "multipeerServiceTypes": false,
+          "androidBluetoothPermissions": [
+            "scan",
+            "connect",
+            "advertise"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
+  }
+}

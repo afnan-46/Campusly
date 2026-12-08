@@ -9,5 +9,5 @@ function toggleTheme() {
 }
 
 export default function ThemeButton() {
-  return <button type="button" className="icon-btn" onClick={toggleTheme} aria-label="Switch between light and dark theme" title="Light or dark"><Icon name="moon" /></button>;
+  return <button type="button" className="icon-btn theme-btn" onClick={toggleTheme} aria-label="Switch between light and dark theme" title="Light or dark"><Icon name="moon" /></button>;
 }

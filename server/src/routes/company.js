@@ -231,6 +231,19 @@ router.post('/institutions/:id/admins', ah(async (req, res) => {
   res.status(201).json({ institution: instOut(i), credentials: { name, email, password, institution: i.name } });
 }));
 
+// POST /api/company/institutions/:id/admins/:userId/password  A forgotten admin password: make a temporary one.
+router.post('/institutions/:id/admins/:userId/password', ownerOnly, ah(async (req, res) => {
+  const i = findInst(req.params.id);
+  const u = store.db.users.find((x) => x.id === req.params.userId && x.institutionId === i.id && x.role === 'admin');
+  if (!u) throw new HttpError(404, 'Admin not found.');
+  const password = tempPassword();
+  u.passwordHash = await hashPassword(password);
+  u.mustChangePassword = true;
+  require('../utils/sessions').revokeAll(u.id);
+  store.save();
+  res.json({ institution: instOut(i), credentials: { name: u.name, email: u.email, password, institution: i.name } });
+}));
+
 // ---------- Payments (renewals and upgrades) ----------
 
 // GET /api/company/payments?status=pending|verified|rejected|all
@@ -311,6 +324,18 @@ router.delete('/team/:id', ownerOnly, (req, res) => {
 });
 
 // GET /api/company/plans
+// POST /api/company/team/:id/password  A forgotten office-staff password: make a temporary one.
+router.post('/team/:id/password', ownerOnly, ah(async (req, res) => {
+  const u = store.db.users.find((x) => x.id === req.params.id && x.role === 'company');
+  if (!u) throw new HttpError(404, 'Team member not found.');
+  const password = tempPassword();
+  u.passwordHash = await hashPassword(password);
+  u.mustChangePassword = true;
+  require('../utils/sessions').revokeAll(u.id);
+  store.save();
+  res.json({ credentials: { name: u.name, email: u.email, password, institution: 'Campusly company portal' } });
+}));
+
 router.get('/plans', (req, res) => res.json({ plans: PLANS }));
 
 module.exports = router;

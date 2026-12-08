@@ -1,12 +1,18 @@
 // Small fetch wrapper: adds the JWT, parses JSON, and turns errors into ApiError.
+// The sign-in is kept per browser window (sessionStorage), not shared by the whole browser:
+// a new window starts signed out, and two windows can use two different accounts at once.
 const TOKEN_KEY = 'campusly-token';
+export const ME_KEY = 'campusly-me';
+try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(ME_KEY); } catch { /* old shared sign-in from earlier versions */ }
 
 export const getToken = () => {
-  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+  try { return sessionStorage.getItem(TOKEN_KEY); } catch { return null; }
 };
 export const setToken = (t) => {
-  try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked */ }
+  try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch { /* storage blocked */ }
 };
+export const saveMe = (u) => { try { if (u) sessionStorage.setItem(ME_KEY, JSON.stringify(u)); else sessionStorage.removeItem(ME_KEY); } catch { /* ignore */ } };
+export const readMe = () => { try { return JSON.parse(sessionStorage.getItem(ME_KEY)); } catch { return null; } };
 
 export class ApiError extends Error {
   constructor(status, message, fields) {
@@ -28,10 +34,15 @@ const OUTBOX = 'campusly-outbox';
 let cacheOwner = null;
 export const setCacheOwner = (id) => { cacheOwner = id; };
 const cacheKey = (path) => `${CACHE}${cacheOwner}:${path}`;
+// Removes this person's saved pages and waiting items (other accounts open in other windows keep theirs).
 export function clearCache() {
+  const owner = cacheOwner;
   try {
-    Object.keys(localStorage).filter((k) => k.startsWith(CACHE) || k === OUTBOX || k === 'campusly-me').forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage).filter((k) => k.startsWith(`${CACHE}${owner}:`)).forEach((k) => localStorage.removeItem(k));
+    const rest = JSON.parse(localStorage.getItem(OUTBOX) || '[]').filter((i) => i.owner !== owner);
+    localStorage.setItem(OUTBOX, JSON.stringify(rest));
   } catch { /* ignore */ }
+  saveMe(null);
 }
 export function cachePut(path, data) {
   if (!cacheOwner || path.includes('?after=') || path.startsWith('/auth/') || path.startsWith('/public/')) return;

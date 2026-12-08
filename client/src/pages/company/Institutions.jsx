@@ -28,7 +28,11 @@ function Detail({ inst: first, owner, onClose }) {
     const d = await post(path, body, ok);
     if (d && d.institution) { setI(d.institution); setMode(null); setText(''); if (d.credentials) setCreds(d.credentials); }
   }
-  if (creds) return <Modal title="Admin added" sub={i.name} onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>;
+  async function resetAdmin(a) {
+    const d = await post(`admins/${a.id}/password`, {}, `Temporary password made for ${a.name}.`);
+    if (d && d.credentials) { setI(d.institution); setCreds({ ...d.credentials, reset: true }); }
+  }
+  if (creds) return <Modal title={creds.reset ? 'Temporary password' : 'Admin added'} sub={i.name} onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} note={creds.reset ? 'Give this to the admin by phone. Their old password no longer works, and they choose a new one when they sign in.' : undefined} /></Modal>;
   return (
     <Modal wide title={i.name} sub={`${typeLabel(i.type)}, ${i.city}`} onClose={onClose}
       footer={<button className="btn ghost" onClick={onClose}>Close</button>}>
@@ -41,7 +45,11 @@ function Detail({ inst: first, owner, onClose }) {
         <dt>Open reports</dt><dd>{i.counts.openReports}</dd>
         <dt>Paid so far</dt><dd>{taka(i.totalPaid)}</dd>
         {i.suspendReason && <><dt>Paused because</dt><dd>{i.suspendReason}</dd></>}
-        <dt>Admins</dt><dd>{i.admins.map((a) => <div key={a.id}>{a.name}, {a.email}{a.phone ? `, ${localPhone(a.phone)}` : ''}</div>)}</dd>
+        <dt>Admins</dt><dd>{i.admins.map((a) => (
+          <div key={a.id} className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span>{a.name}, {a.email}{a.phone ? `, ${localPhone(a.phone)}` : ''}</span>
+            {owner && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => resetAdmin(a)}>Reset password</button>}
+          </div>))}</dd>
       </dl>
       {owner ? (
         <>

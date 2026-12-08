@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api, getToken, setToken, setUnauthorizedHandler, setConnectionHandler, setCacheOwner, clearCache, flushOutbox, outbox } from '../lib/api';
+import { api, getToken, setToken, setUnauthorizedHandler, setConnectionHandler, setCacheOwner, clearCache, flushOutbox, outbox, saveMe, readMe } from '../lib/api';
 import { termsFor } from '../lib/terms';
 
 const INST_KEY = 'campusly-inst';
@@ -48,7 +48,7 @@ export function AppProvider({ children }) {
     setToken(token);
     setCacheOwner(u.id);
     setUser(u);
-    try { localStorage.setItem('campusly-me', JSON.stringify(u)); } catch { /* ignore */ }
+    saveMe(u);
   }, []);
 
   const setInst = useCallback((i) => {
@@ -91,12 +91,12 @@ export function AppProvider({ children }) {
       .then((d) => {
         setCacheOwner(d.user.id);
         setUser(d.user);
-        try { localStorage.setItem('campusly-me', JSON.stringify(d.user)); } catch { /* ignore */ }
+        saveMe(d.user);
       })
       .catch((e) => {
         // Opened with no internet: stay signed in using the saved profile.
         let me = null;
-        try { me = JSON.parse(localStorage.getItem('campusly-me')); } catch { /* ignore */ }
+        me = readMe();
         if (e.status === 0 && me) { setCacheOwner(me.id); setUser(me); } else setToken(null);
       })
       .finally(() => setBooting(false));

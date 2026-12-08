@@ -161,26 +161,46 @@ test('too many wrong passwords lock the account, even for the right password', a
   assert.match(locked.data.message, /locked/);
 });
 
-test('the reset link is only returned outside production', async () => {
-  const email = store.db.users.find((u) => u.email && u.role === 'admin' && u.institutionId === ewu.id).email;
-  const dev = await call('POST', '/auth/forgot', { body: { email } });
-  assert.ok(dev.data.resetLink, 'demo/dev mode shows the link');
-  process.env.NODE_ENV = 'production';
-  try {
-    const prod = await call('POST', '/auth/forgot', { body: { email } });
-    assert.equal(prod.data.resetLink, undefined, 'a live site must never return the link');
-  } finally { process.env.NODE_ENV = 'test'; }
+test('forgot password tells the right person and never returns a link', async () => {
+  const student = store.db.users.find((u) => u.sid === '2023-1-60-145');
+  const admins = store.db.users.filter((u) => u.institutionId === student.institutionId && u.role === 'admin');
+  const owner = store.db.users.find((u) => u.role === 'superadmin');
+  const before = store.db.notifications.length;
+  const r = await call('POST', '/auth/forgot', { body: { identifier: '2023-1-60-145' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.resetLink, undefined);
+  const mine = store.db.notifications.slice(before);
+  admins.forEach((a) => assert.ok(mine.some((n) => n.to === a.id && /forgot their password/.test(n.text)), 'admin told'));
+  // An admin's request goes to the Campusly owner.
+  const admin = admins[0];
+  const r2 = await call('POST', '/auth/forgot', { body: { identifier: admin.email } });
+  assert.equal(r2.status, 200);
+  assert.ok(store.db.notifications.some((n) => n.to === owner.id && n.text.includes(admin.name) && /admin of/.test(n.text)));
+  // Unknown accounts get the same answer.
+  const r3 = await call('POST', '/auth/forgot', { body: { identifier: 'nobody@nowhere.example' } });
+  assert.equal(r3.status, 200);
+  assert.equal(r3.data.message, r.data.message);
 });
 
-test('resetting a password ends all sessions', async () => {
-  const user = store.db.users.find((u) => u.sid === '2023-1-60-145');
-  const token = (await login('2023-1-60-145', 'student123')).data.token;
-  const forgot = await call('POST', '/auth/forgot', { body: { email: user.email } });
-  const link = forgot.data.resetLink;
-  if (!link) return; // student has no email in the demo data
-  const r = await call('POST', '/auth/reset', { body: { token: link.split('/reset/')[1], password: 'Brand-new-pass-9' } });
-  assert.equal(r.status, 200);
-  assert.equal((await call('GET', '/auth/me', { token })).status, 401);
+test('the owner can reset an institution admin and office staff, ending their sessions', async () => {
+  const owner = store.db.users.find((u) => u.role === 'superadmin');
+  const staffer = store.db.users.find((u) => u.role === 'company');
+  const admin = store.db.users.find((u) => u.institutionId === ewu.id && u.role === 'admin');
+  const { signToken } = require('../src/middleware/auth.js');
+  const ownerToken = signToken(owner);
+  const adminToken = signToken(admin);
+  const r = await call('POST', `/company/institutions/${ewu.id}/admins/${admin.id}/password`, { token: ownerToken });
+  assert.equal(r.status, 200, r.data.message);
+  assert.ok(r.data.credentials.password);
+  assert.equal((await call('GET', '/auth/me', { token: adminToken })).status, 401, 'old session ended');
+  const r2 = await call('POST', `/company/team/${staffer.id}/password`, { token: ownerToken });
+  assert.equal(r2.status, 200);
+  // Office staff cannot reset anyone.
+  const r3 = await call('POST', `/company/team/${staffer.id}/password`, { token: signToken(staffer) });
+  assert.ok([401, 403].includes(r3.status));
+  // Company accounts are never listed as demo accounts.
+  const demo = await call('GET', '/auth/demo-accounts?role=company');
+  assert.equal(demo.data.accounts.length, 0);
 });
 
 test('a file that only claims to be a picture is rejected and deleted', async () => {

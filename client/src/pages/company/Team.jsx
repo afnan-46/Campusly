@@ -17,6 +17,10 @@ export default function Team() {
     const d = await run(() => api('/company/team', { method: 'POST', body: f }), 'Team member added.');
     if (d && d.credentials) { setCreds(d.credentials); setAdd(false); setF({ name: '', email: '', title: '' }); state.reload(); }
   }
+  async function resetPw(m) {
+    const d = await run(() => api(`/company/team/${m.id}/password`, { method: 'POST' }), `Temporary password made for ${m.name}.`);
+    if (d && d.credentials) setCreds({ ...d.credentials, reset: true });
+  }
   async function remove(m) { if (await run(() => api(`/company/team/${m.id}`, { method: 'DELETE' }), `${m.name} was removed.`)) state.reload(); }
   return (
     <Async state={state}>
@@ -31,7 +35,7 @@ export default function Team() {
             <thead><tr><th>Name</th><th>Role</th><th>Email</th>{d.canManage && <th />}</tr></thead>
             <tbody>{d.team.map((m) => (
               <tr key={m.id}><td><b>{m.name}</b><small>{m.title}</small></td><td>{m.role === 'superadmin' ? 'Owner' : 'Office staff'}</td><td>{m.email}</td>
-                {d.canManage && <td className="right">{m.role === 'company' && <button className="btn sm danger" disabled={busy} onClick={() => remove(m)}>Remove</button>}</td>}</tr>))}</tbody>
+                {d.canManage && <td className="right">{m.role === 'company' && <div className="inline" style={{ justifyContent: 'flex-end' }}><button className="btn sm ghost" disabled={busy} onClick={() => resetPw(m)}>Reset password</button><button className="btn sm danger" disabled={busy} onClick={() => remove(m)}>Remove</button></div>}</td>}</tr>))}</tbody>
           </table></div>
           {add && (
             <Modal title="Add team member" sub="They get a temporary password and choose their own on first sign-in." onClose={() => setAdd(false)}
@@ -42,7 +46,7 @@ export default function Team() {
               <div className="field"><label htmlFor="t-t">Job title</label><input id="t-t" type="text" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Accounts" /></div>
             </Modal>
           )}
-          {creds && <Modal title="Team member added" onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>}
+          {creds && <Modal title={creds.reset ? 'Temporary password' : 'Team member added'} onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>}
         </>
       )}
     </Async>

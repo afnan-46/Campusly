@@ -11,7 +11,7 @@ import Login from './pages/auth/Login';
 import Join from './pages/auth/Join';
 import CompanyLogin from './pages/auth/CompanyLogin';
 import ForcePassword from './pages/auth/ForcePassword';
-import { Forgot, Reset } from './pages/auth/Forgot';
+import { Forgot } from './pages/auth/Forgot';
 import StudentHome from './pages/student/StudentHome';
 import Advisor from './pages/student/Advisor';
 import Instructors from './pages/student/Instructors';
@@ -120,7 +120,6 @@ export default function App() {
             <Route path="/company/login" element={<CompanyLogin />} />
             <Route path="/owner" element={<Navigate to="/company/login" replace />} />
             <Route path="/forgot" element={<Forgot />} />
-            <Route path="/reset/:token" element={<Reset />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </>
         )}

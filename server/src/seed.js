@@ -14,13 +14,18 @@ const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
 
 async function seedDatabase() {
   const db = store.reset();
+  // The Campusly owner and office staff never get a published password.
+  // Set OWNER_PASSWORD / COMPANY_PASSWORD in server/.env, or a random one is made and printed once here.
+  const { tempPassword } = require('./utils/company');
+  const ownerPw = process.env.OWNER_PASSWORD || tempPassword();
+  const companyPw = process.env.COMPANY_PASSWORD || tempPassword();
   const hashes = {
     student: await hashPassword('student123'),
     faculty: await hashPassword('faculty123'),
     staff: await hashPassword('staff123'),
     admin: await hashPassword('admin123'),
-    superadmin: await hashPassword('owner123'),
-    company: await hashPassword('company123'),
+    superadmin: await hashPassword(ownerPw),
+    company: await hashPassword(companyPw),
   };
 
   // Campusly company side: the owner, and office staff who read applications and check payments.
@@ -254,6 +259,8 @@ async function seedDatabase() {
 
   await store.save();
   const count = (role) => db.users.filter((u) => u.role === role).length;
+  if (!process.env.OWNER_PASSWORD) console.log(`Campusly owner (owner@campusly.com.bd) password: ${ownerPw}  (shown once; change it after signing in)`);
+  if (!process.env.COMPANY_PASSWORD) console.log(`Campusly office staff password: ${companyPw}  (shown once)`);
   console.log(`Added 3 demo institutions (school, college, university) with ${count('student')} students, ${count('faculty')} teachers, `
     + `${count('staff')} office staff, ${count('admin')} admins and 1 Campusly owner.`);
 }

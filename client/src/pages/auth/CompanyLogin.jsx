@@ -30,7 +30,7 @@ export default function CompanyLogin() {
       <p className="sub">For the Campusly owner and office team. Institutions sign in <Link className="link" to="/login">here</Link> instead.</p>
       <form onSubmit={submit} noValidate>
         <div className="field"><label htmlFor="c-mail">Work email</label><input id="c-mail" type="text" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" autoCapitalize="none" /></div>
-        <div className="field"><label htmlFor="c-pw">Password</label><input id="c-pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></div>
+        <div className="field"><div className="label-row"><label htmlFor="c-pw">Password</label><Link className="link small" to="/forgot">Forgot password?</Link></div><input id="c-pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></div>
         {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}
         <button className="btn lg mt" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>

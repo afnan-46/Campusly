@@ -68,11 +68,28 @@ Keep `server/.env` private.
 The first start fills an empty database with demo data. The same accounts work on the live demo.
 **`npm run seed` deletes all current data** and fills the database with demo data again.
 Admins and the Campusly team are signed out after 2 hours without use; others after 24 hours.
+Each browser window has its own sign-in: a new window starts signed out, and two windows can use two different accounts.
+
+The **Campusly owner and office staff** accounts are not demo accounts and their passwords are never published.
+On the first start the server prints a random owner password once in its log (or set `OWNER_PASSWORD` and
+`COMPANY_PASSWORD` in `server/.env` before the first start). Sign in at **Campusly staff login** and change it
+in **My account**.
+
+### Forgot password
+
+There is no email service, so **Forgot password?** on the sign-in page asks the person who can help:
+
+| Who forgot | Who is told | Where they reset it |
+|---|---|---|
+| Student, teacher, office staff | The institution's admins | **People → Password** |
+| Institution admin | The Campusly owner | **Institutions → (institution) → Reset password** |
+| Campusly office staff | The Campusly owner | **Team → Reset password** |
+
+They give the person a temporary password, and the person chooses their own at the next sign-in.
+Every old session of that account ends when the password is reset.
 
 | Who | Sign in with | Password |
 |-----|--------------|----------|
-| Campusly owner | `owner@campusly.com.bd` at **Campusly staff login** | `owner123` |
-| Campusly office staff | `rina@campusly.com.bd` / `imran@campusly.com.bd` | `company123` |
 | EWU admin | `admin@ewubd.edu` | `admin123` |
 | Teacher | `mahfuz.rahman@ewubd.edu` | `faculty123` |
 | Office staff | `itsupport@ewubd.edu` | `staff123` |

@@ -17,7 +17,6 @@ const ROLES = ['student', 'faculty', 'staff', 'admin'];
 const roleLabel = (role, t) => ({ student: 'Student', faculty: t.teacher, staff: 'Office staff', admin: 'Admin' }[role]);
 const DEMO_PASSWORDS = { student: 'student123', faculty: 'faculty123', staff: 'staff123', admin: 'admin123' };
 const demoMode = () => String(process.env.DEMO_MODE).toLowerCase() !== 'false';
-const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const SID_RE = /^[A-Za-z0-9][A-Za-z0-9\-/. ]{1,23}$/;
 
 // Slow down password guessing.
@@ -226,53 +225,48 @@ router.post('/password', requireAuth, ah(async (req, res) => {
   res.json({ message: ended ? `Password changed. ${ended} other device${ended === 1 ? ' was' : 's were'} signed out.` : 'Password changed.', user: toPublic(req.user) });
 }));
 
-// POST /api/auth/forgot  { email, institutionId? }
-router.post('/forgot', authLimiter, (req, res, next) => {
-  const email = String((req.body || {}).email || '').trim().toLowerCase();
-  if (!/^\S+@\S+\.\S+$/.test(email)) return next(new HttpError(400, 'Enter a valid email address.'));
+// POST /api/auth/forgot  { identifier, institutionId? }
+// There is no email service, so a forgotten password is passed to the person who can reset it:
+// students, teachers and office staff -> their institution's admins; an institution admin -> the Campusly owner;
+// Campusly office staff -> the owner. They set a temporary password and pass it on.
+const forgotLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false,
+  message: { message: 'Too many requests. Please try again later.' },
+});
+router.post('/forgot', forgotLimiter, (req, res) => {
+  const id = String((req.body || {}).identifier || (req.body || {}).email || '').trim().toLowerCase();
+  if (id.length < 3) throw new HttpError(400, 'Enter your email or student ID.');
   const instId = (req.body || {}).institutionId;
-  const user = store.db.users.find((u) => u.email === email && (!instId || u.institutionId === instId) && (u.status || 'active') === 'active');
-  const out = { message: `If an account uses ${email}, a reset link is on its way.` };
-  if (user) {
-    const token = crypto.randomBytes(24).toString('hex');
-    user.resetTokenHash = sha(token);
-    user.resetTokenExpires = Date.now() + 30 * 60 * 1000;
-    store.save();
-    const link = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset/${token}`;
-    // No email service is connected: print the link, and in demo mode return it.
-    if (process.env.NODE_ENV !== 'production') console.log(`Password reset link for ${email}: ${link}`);
-    // Never hand the link out on a live site: anyone who knew an email could take over the account.
-    if (demoMode() && process.env.NODE_ENV !== 'production') out.resetLink = link;
-  }
+  const out = { message: 'If this account exists, we asked the right person to set a temporary password for you. They will give it to you; then choose your own when you sign in.' };
+  const matches = store.db.users.filter((u) => ((u.email && u.email.toLowerCase() === id) || (u.sid && u.sid.toLowerCase() === id))
+    && (!instId || u.institutionId === instId || !u.institutionId) && (u.status || 'active') === 'active');
+  const now = Date.now();
+  matches.forEach((u) => {
+    if (u.resetAskedAt && now - new Date(u.resetAskedAt).getTime() < 30 * 60 * 1000) return; // once per 30 minutes
+    u.resetAskedAt = new Date(now).toISOString();
+    const who = u.sid ? `${u.name} (${u.sid})` : `${u.name} (${u.email})`;
+    if (u.role === 'superadmin') {
+      console.warn(`Password help requested for the Campusly owner (${u.email}). Reset it on the server: see docs/SECURITY.md.`);
+    } else if (u.role === 'company') {
+      store.db.users.filter((x) => x.role === 'superadmin').forEach((o) => notify(o.id, `${who} from the Campusly team forgot their password. Open Team to set a temporary password.`, '/team'));
+    } else if (u.role === 'admin') {
+      const inst = store.instById(u.institutionId);
+      store.db.users.filter((x) => x.role === 'superadmin').forEach((o) => notify(o.id, `${who}, admin of ${inst ? inst.name : 'an institution'}, forgot their password. Open Institutions to set a temporary password.`, '/institutions'));
+    } else {
+      const roleKey = u.role === 'faculty' ? 'faculty' : u.role === 'staff' ? 'staff' : 'student';
+      store.db.users.filter((x) => x.institutionId === u.institutionId && x.role === 'admin')
+        .forEach((a) => notify(a.id, `${who} forgot their password. Open People and use "Password" to set a temporary one, then give it to them.`, `/people?role=${roleKey}`));
+    }
+  });
+  if (matches.length) store.save();
   res.json(out);
 });
-
-// POST /api/auth/reset  { token, password }
-router.post('/reset', authLimiter, ah(async (req, res) => {
-  const { token = '', password = '' } = req.body || {};
-  if (passwordProblem(password)) throw new HttpError(400, passwordProblem(password));
-  const hash = sha(token);
-  const user = store.db.users.find((u) => u.resetTokenHash === hash && u.resetTokenExpires > Date.now());
-  if (!user) throw new HttpError(400, 'This reset link is invalid or has expired. Request a new one.');
-  user.passwordHash = await hashPassword(password);
-  user.mustChangePassword = false;
-  delete user.resetTokenHash;
-  delete user.resetTokenExpires;
-  sessions.revokeAll(user.id); // a reset signs the person out everywhere
-  store.save();
-  res.json({ message: 'Password updated. You can sign in now.' });
-}));
 
 // GET /api/auth/demo-accounts?institution=ID&role=student  (only in demo mode)
 router.get('/demo-accounts', (req, res) => {
   if (!demoMode()) return res.json({ enabled: false, accounts: [] });
-  if (req.query.role === 'company' || req.query.role === 'superadmin') {
-    const team = store.db.users.filter((u) => (u.role === 'superadmin' || u.role === 'company') && u.isDemo);
-    return res.json({
-      enabled: true,
-      accounts: team.map((u) => ({ id: u.id, name: u.name, identifier: u.email, sub: u.role === 'superadmin' ? 'Owner' : u.title, password: u.role === 'superadmin' ? 'owner123' : 'company123' })),
-    });
-  }
+  // The Campusly owner and office staff are never listed: their passwords are not public.
+  if (req.query.role === 'company' || req.query.role === 'superadmin') return res.json({ enabled: false, accounts: [] });
   // Without an institution: a few accounts from each, for the sign-in page's demo list.
   if (!req.query.institution) {
     const pick = ['admin', 'faculty', 'student', 'staff'];

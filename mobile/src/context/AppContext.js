@@ -41,6 +41,8 @@ export function AppProvider({ children }) {
 
   // keep: true leaves saved pages and waiting items on the phone, for when the same person signs in again.
   const logout = useCallback(async ({ keep = false } = {}) => {
+    // A person who chose to sign out also ends the session on the server (best effort). keep: true means it already ended.
+    if (!keep) api('/auth/logout', { method: 'POST' }).catch(() => {});
     setToken(null);
     setOwner(null);
     setUserState(null);

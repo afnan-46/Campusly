@@ -5,8 +5,6 @@ process.env.TZ = process.env.APP_TZ || 'Asia/Dhaka';
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
 const morgan = require('morgan');
 const store = require('./store');
 const { UPLOAD_DIR } = require('./middleware/upload');
@@ -14,17 +12,22 @@ const { seedDatabase } = require('./seed');
 const { closeInterrupted } = require('./utils/sms');
 const { warnExpiringPlans } = require('./utils/expiry');
 const { isCampus, withoutWebFonts, printAddresses } = require('./utils/campus');
+const security = require('./utils/security');
+const sessions = require('./utils/sessions');
 
 const app = express();
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = () => process.env.NODE_ENV === 'production';
 
-app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' }, contentSecurityPolicy: false }));
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }));
-app.use(express.json({ limit: '4mb' }));
-if (!isProd && process.env.QUIET !== 'true') app.use(morgan('dev'));
+security.configure(app); // proxy trust, HTTPS, security headers, CORS and rate limits (see utils/security.js)
+app.use(express.json({ limit: '2mb' }));
+if (!isProd() && process.env.QUIET !== 'true') app.use(morgan('dev'));
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '7d' }));
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox"); // a photo can never run as a page
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+}, express.static(UPLOAD_DIR, { maxAge: '7d', dotfiles: 'deny', index: false }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 app.use('/api/meta', require('./routes/meta'));
@@ -66,10 +69,21 @@ app.use((err, req, res, next) => {
   }
   if (status >= 500) {
     console.error(err);
-    if (isProd) message = 'Something went wrong on the server.';
+    if (isProd()) message = 'Something went wrong on the server.';
   }
   res.status(status).json({ message, fields: err.fields });
 });
+
+// Loud warnings for unsafe settings on a live site.
+function startupChecks() {
+  if (!isProd()) return;
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    console.warn('SECURITY: set JWT_SECRET to a random text of 32+ characters (login tokens are otherwise signed with a secret kept in the database).');
+  }
+  if (String(process.env.DEMO_MODE).toLowerCase() !== 'false') {
+    console.warn('SECURITY: DEMO_MODE is on, so demo accounts and their passwords are shown on the sign-in page. Set DEMO_MODE=false for real use.');
+  }
+}
 
 async function start() {
   const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/campusly';
@@ -86,6 +100,9 @@ async function start() {
   closeInterrupted();
   warnExpiringPlans();
   setInterval(warnExpiringPlans, 60 * 60 * 1000);
+  sessions.purge();
+  setInterval(sessions.purge, 60 * 60 * 1000).unref();
+  startupChecks();
   const port = Number(process.env.PORT) || 5000;
   const onListen = () => {
     console.log(`Campusly API on http://localhost:${port}`);

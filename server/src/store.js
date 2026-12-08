@@ -9,7 +9,7 @@ const { MongoClient } = require('mongodb');
 
 const COLLECTIONS = [
   'institutions', 'users', 'courses', 'appointments', 'reports', 'notifications',
-  'applications', 'payments', 'joinCodes', 'smsLog', 'messages',
+  'applications', 'payments', 'joinCodes', 'smsLog', 'messages', 'sessions',
 ];
 // How each record is identified in MongoDB (_id). Courses are unique per institution by code.
 const keyOf = {
@@ -76,6 +76,7 @@ async function ensureIndexes() {
     mdb.collection('applications').createIndex({ status: 1, createdAt: -1 }),
     mdb.collection('smsLog').createIndex({ institutionId: 1, createdAt: -1 }),
     mdb.collection('messages').createIndex({ institutionId: 1, createdAt: -1 }),
+    mdb.collection('sessions').createIndex({ userId: 1 }),
   ]);
 }
 

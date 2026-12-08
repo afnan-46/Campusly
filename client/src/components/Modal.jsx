@@ -93,7 +93,7 @@ export function ChangePassword() {
   async function submit(e) {
     e.preventDefault();
     setLocal('');
-    if (pw.length < 6) { setLocal('Use at least 6 characters for the new password.'); return; }
+    if (pw.length < 8) { setLocal('Use at least 8 characters for the new password.'); return; }
     if (pw !== pw2) { setLocal('The new passwords do not match.'); return; }
     const ok = await run(() => api('/auth/password', { method: 'POST', body: { current: cur, password: pw } }), 'Password changed.');
     if (ok) { setCur(''); setPw(''); setPw2(''); }
@@ -103,11 +103,41 @@ export function ChangePassword() {
       <h2><Icon name="key" size={18} /> Change my password</h2>
       <div className="form-grid three">
         <div className="field"><label htmlFor="cp-cur">Current password</label><input id="cp-cur" type="password" value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" /></div>
-        <div className="field"><label htmlFor="cp-new">New password</label><input id="cp-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="At least 6 characters" /></div>
+        <div className="field"><label htmlFor="cp-new">New password</label><input id="cp-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" /></div>
         <div className="field"><label htmlFor="cp-new2">Confirm new password</label><input id="cp-new2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></div>
       </div>
       <FormAlert msg={local || msg} />
       <button className="btn mt" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
     </form>
+  );
+}
+
+// The devices that are signed in to this account, with a way to sign them out.
+export function Devices() {
+  const { logout } = useApp();
+  const [list, setList] = useState(null);
+  const [run, busy, , msg] = useSave();
+  const load = () => api('/auth/sessions').then((d) => setList(d.sessions)).catch(() => setList([]));
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+  const end = async (id) => { if (await run(() => api(`/auth/sessions/${id}`, { method: 'DELETE' }), 'Device signed out.')) load(); };
+  const everywhere = async () => { if (await run(() => api('/auth/logout-all', { method: 'POST' }))) logout(); };
+  return (
+    <div className="card card-pad">
+      <h2><Icon name="out" size={18} /> Signed-in devices</h2>
+      <p className="hint">If you do not recognise a device, sign it out and change your password.</p>
+      {list === null && <p className="hint">Loading…</p>}
+      {list && list.map((s) => (
+        <div key={s.id} className="row-between" style={{ padding: '8px 0', gap: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <strong>{s.device}</strong>{s.current && <span className="hint"> (this device)</span>}
+            <div className="hint">Last active {when(s.lastSeenAt)}</div>
+          </div>
+          {!s.current && <button type="button" className="btn soft sm" disabled={busy} onClick={() => end(s.id)}>Sign out</button>}
+        </div>
+      ))}
+      <FormAlert msg={msg} />
+      <button type="button" className="btn soft mt" disabled={busy} onClick={everywhere}>Sign out everywhere</button>
+    </div>
   );
 }

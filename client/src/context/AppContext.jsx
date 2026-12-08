@@ -34,6 +34,9 @@ export function AppProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    // Tell the server to end this session, so the saved token cannot be used again (best effort: may be offline).
+    const t = getToken();
+    if (t) fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${t}` }, keepalive: true }).catch(() => {});
     setToken(null);
     clearCache();
     setCacheOwner(null);

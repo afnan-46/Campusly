@@ -76,6 +76,10 @@ The first start fills an empty database with demo data.
 * Do not run `npm audit fix`. It can install versions that do not fit together.
 * If port 5000 is busy, set `PORT=5055` in `server/.env`.
 
+## Security
+
+HTTPS and security headers, rate limits, server-side sessions with logout and a devices list, account lockout and password rules are described in [docs/SECURITY.md](docs/SECURITY.md).
+
 ## Go live
 
 A free live version (Render + MongoDB Atlas, or any Docker host) is described in [DEPLOY.md](DEPLOY.md). `render.yaml` and `Dockerfile` are included.

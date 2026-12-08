@@ -55,7 +55,7 @@ export function Reset() {
 
   async function submit(e) {
     e.preventDefault();
-    if (pw.length < 6) { setErr('Use at least 6 characters.'); return; }
+    if (pw.length < 8) { setErr('Use at least 8 characters.'); return; }
     if (pw !== pw2) { setErr('The passwords do not match.'); return; }
     setBusy(true);
     setErr('');
@@ -77,7 +77,7 @@ export function Reset() {
       <p className="sub">This link works once and expires after 30 minutes.</p>
       {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}
       <form onSubmit={submit} noValidate>
-        <div className="field"><label htmlFor="r-pw">New password</label><input id="r-pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" /></div>
+        <div className="field"><label htmlFor="r-pw">New password</label><input id="r-pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" /></div>
         <div className="field"><label htmlFor="r-pw2">Confirm new password</label><input id="r-pw2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Type it again" autoComplete="new-password" /></div>
         <button className="btn lg mt" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
       </form>

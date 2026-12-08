@@ -2,7 +2,7 @@
 const express = require('express');
 const store = require('../store');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { hashPassword, instAccess, toPublic } = require('../utils/users');
+const { hashPassword, passwordProblem, instAccess, toPublic } = require('../utils/users');
 const { HttpError, ah } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instUsers, instUser, termsOf } = require('../utils/scope');
@@ -158,7 +158,7 @@ function readPerson(req, body, role, existing) {
     p.office = body.office;
     if (!inst.offices.includes(p.office)) errs.office = 'Choose an office.';
   }
-  if (!existing && body.password && String(body.password).length < 6) errs.password = 'Use at least 6 characters, or leave it empty to create one.';
+  if (!existing && body.password && passwordProblem(body.password)) errs.password = `${passwordProblem(body.password)} Or leave it empty to create one.`;
   if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
   return p;
 }
@@ -200,10 +200,11 @@ router.post('/people/:id/password', ah(async (req, res) => {
   const u = instUser(req, req.params.id);
   if (!u) throw new HttpError(404, 'Person not found.');
   const given = (req.body || {}).password;
-  if (given && String(given).length < 6) throw new HttpError(400, 'Use at least 6 characters, or leave it empty to create one.');
+  if (given && passwordProblem(given)) throw new HttpError(400, `${passwordProblem(given)} Or leave it empty to create one.`);
   const password = given || tempPassword();
   u.passwordHash = await hashPassword(password);
   u.mustChangePassword = true;
+  require('../utils/sessions').revokeAll(u.id); // the old password's sessions end
   sendSms(u, tempPasswordSms(req.inst));
   store.save();
   res.json({ message: `New temporary password set for ${u.name}. They must change it when they sign in.`, temporaryPassword: password });

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
 import SmsCard from '../../components/SmsCard';
-import { ChangePassword, FormAlert, ListEditor, useSave } from '../../components/Modal';
+import { ChangePassword, Devices, FormAlert, ListEditor, useSave } from '../../components/Modal';
 import { Async } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
@@ -57,6 +57,7 @@ export default function Settings() {
           </section>
           <div className="sec"><SmsCard /></div>
           <div className="sec"><ChangePassword /></div>
+          <div className="sec"><Devices /></div>
         </>
       )}
     </Async>
@@ -76,6 +77,7 @@ export function Account() {
         <p className="hint mt-xs">{user.email}. Sign-in email for the Campusly company portal.</p>
       </section>
       <div className="sec"><ChangePassword /></div>
+      <div className="sec"><Devices /></div>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { api } from '../lib/api';
 import S from '../strings';
 import { Alert, Btn, Field, st } from './ui';
 
-// Same rules as the website: at least 6 characters, typed twice. The server checks the rest.
+// Same rules as the website: at least 8 characters, typed twice. The server checks the rest.
 export default function PasswordForm({ forced, onDone }) {
   const { setUser, toast } = useApp();
   const [current, setCurrent] = useState('');
@@ -15,7 +15,7 @@ export default function PasswordForm({ forced, onDone }) {
   const [busy, setBusy] = useState(false);
 
   async function save() {
-    if (next.length < 6) { setErr(S.password.short); return; }
+    if (next.length < 8) { setErr(S.password.short); return; }
     if (next !== again) { setErr(S.password.mismatch); return; }
     setBusy(true);
     setErr('');

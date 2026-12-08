@@ -2,8 +2,25 @@ const bcrypt = require('bcryptjs');
 const store = require('../store');
 const { accessOf, planByKey } = require('../config/plans');
 
-const hashPassword = (plain) => bcrypt.hash(String(plain), 10);
+const hashPassword = (plain) => bcrypt.hash(String(plain), 11);
 const checkPassword = (user, plain) => bcrypt.compare(String(plain), user.passwordHash);
+// Used when the account does not exist, so a wrong ID takes as long to answer as a wrong password.
+const DUMMY_HASH = bcrypt.hashSync('campusly-not-a-real-password', 11);
+const checkMissingUser = (plain) => bcrypt.compare(String(plain), DUMMY_HASH).then(() => false);
+
+// Rules for a new password. Returns a message, or '' when the password is fine.
+// bcrypt only reads the first 72 bytes, so longer passwords are refused instead of silently cut.
+const COMMON = new Set(['password', 'password1', 'password123', '12345678', '123456789', '1234567890', 'qwertyuiop', 'qwerty123',
+  'iloveyou', '11111111', '00000000', 'abc12345', 'abcd1234', 'admin123', 'student123', 'faculty123', 'staff123', 'owner123', 'company123',
+  'campusly', 'campusly123', 'bangladesh', 'welcome1', 'letmein123']);
+function passwordProblem(pw) {
+  const s = String(pw == null ? '' : pw);
+  if (s.length < 8) return 'Use at least 8 characters.';
+  if (Buffer.byteLength(s) > 72) return 'Use at most 72 characters.';
+  if (COMMON.has(s.toLowerCase())) return 'This password is too common. Choose a different one.';
+  if (/^(.)\1+$/.test(s)) return 'Do not repeat one character. Choose a different password.';
+  return '';
+}
 const isAdmin = (u) => u.role === 'admin';
 
 // The institution summary sent with every signed-in user.
@@ -39,4 +56,4 @@ function toPublic(u) {
   return out;
 }
 
-module.exports = { hashPassword, checkPassword, isAdmin, toPublic, instPublic, instAccess };
+module.exports = { hashPassword, checkPassword, checkMissingUser, passwordProblem, isAdmin, toPublic, instPublic, instAccess };

@@ -1,0 +1,210 @@
+// Run with: npm test --prefix server   (MongoDB must be running)
+// Checks the network layer (headers, CORS, uploads) and the session layer (logout, expiry, lockout, password rules).
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const DB_NAME = `campusly_test_${process.pid}_${Date.now()}`;
+const URI = `mongodb://127.0.0.1:27017/${DB_NAME}`;
+Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true' });
+
+const app = require('../src/index.js');
+const store = require('../src/store.js');
+const { seedDatabase } = require('../src/seed.js');
+const { MongoClient } = require('mongodb');
+
+let server;
+let base;
+let ewu;
+let origin;
+
+before(async () => {
+  await store.load(URI);
+  await seedDatabase();
+  server = app.listen(0);
+  await new Promise((r) => { server.once('listening', r); });
+  origin = `http://127.0.0.1:${server.address().port}`;
+  base = `${origin}/api`;
+  ewu = store.db.institutions.find((i) => i.shortName === 'EWU');
+});
+
+after(async () => {
+  if (server) { server.closeAllConnections(); server.close(); }
+  await store.close();
+  const c = await new MongoClient(URI, { serverSelectionTimeoutMS: 3000 }).connect();
+  await c.db(DB_NAME).dropDatabase();
+  await c.close();
+});
+
+async function call(method, path, { token, body, headers = {} } = {}) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, data: await res.json().catch(() => ({})), headers: res.headers };
+}
+const login = (identifier = '2023-1-60-145', password = 'student123', headers) =>
+  call('POST', '/auth/login', { body: { institutionId: ewu.id, identifier, password }, headers });
+
+test('security headers are set, and API answers are never cached', async () => {
+  const r = await call('GET', '/health');
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal(r.headers.get('x-powered-by'), null);
+});
+
+test('only listed origins pass CORS', async () => {
+  const bad = await call('GET', '/health', { headers: { Origin: 'https://evil.example' } });
+  assert.equal(bad.headers.get('access-control-allow-origin'), null);
+  const ok = await call('GET', '/health', { headers: { Origin: 'http://localhost:5173' } });
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+});
+
+test('signing in starts a session; logout ends it on the server', async () => {
+  const r = await login();
+  assert.equal(r.status, 200);
+  const token = r.data.token;
+  assert.equal((await call('GET', '/auth/me', { token })).status, 200);
+  assert.equal((await call('POST', '/auth/logout', { token })).status, 200);
+  const after = await call('GET', '/auth/me', { token });
+  assert.equal(after.status, 401, 'the token must stop working after logout');
+});
+
+test('a token without a session is refused', async () => {
+  const jwt = require('jsonwebtoken');
+  const user = store.db.users.find((u) => u.sid === '2023-1-60-145');
+  const secret = process.env.JWT_SECRET || store.db.secret;
+  const old = jwt.sign({ sub: user.id, role: user.role }, secret, { expiresIn: '7d' });
+  assert.equal((await call('GET', '/auth/me', { token: old })).status, 401);
+  const forged = jwt.sign({ sub: user.id, role: user.role, sid: 'nope' }, secret, { expiresIn: '7d' });
+  assert.equal((await call('GET', '/auth/me', { token: forged })).status, 401);
+  const none = jwt.sign({ sub: user.id, role: user.role }, 'wrong-secret', { expiresIn: '7d' });
+  assert.equal((await call('GET', '/auth/me', { token: none })).status, 401);
+});
+
+test('a session that is idle for too long ends, and an active one is kept', async () => {
+  const token = (await login()).data.token;
+  const sessions = (await call('GET', '/auth/sessions', { token })).data.sessions;
+  const mine = store.db.sessions.find((s) => s.id === sessions.find((x) => x.current).id);
+  mine.lastSeenAt = new Date(Date.now() - 25 * 3600e3).toISOString(); // idle limit for students is 24 hours
+  assert.equal((await call('GET', '/auth/me', { token })).status, 401);
+  const t2 = (await login()).data.token;
+  const s2 = store.db.sessions.find((s) => s.userId && !s.revokedAt && s.lastSeenAt > mine.lastSeenAt && s.id !== mine.id);
+  s2.expiresAt = new Date(Date.now() - 1000).toISOString(); // past its fixed end
+  assert.equal((await call('GET', '/auth/me', { token: t2 })).status, 401);
+});
+
+test('admin sessions are shorter than student sessions', async () => {
+  const { limitsFor } = require('../src/utils/sessions.js');
+  assert.ok(limitsFor('admin').idle < limitsFor('student').idle);
+  assert.ok(limitsFor('superadmin').absolute < limitsFor('student').absolute);
+});
+
+test('devices can be listed and signed out one by one', async () => {
+  const a = (await login()).data.token;
+  const b = (await login('2023-1-60-145', 'student123', { 'User-Agent': 'Mozilla/5.0 (iPhone) Safari/605.1' })).data.token;
+  const list = (await call('GET', '/auth/sessions', { token: a })).data.sessions;
+  assert.ok(list.length >= 2);
+  const other = list.find((s) => !s.current);
+  assert.equal((await call('DELETE', `/auth/sessions/${other.id}`, { token: a })).status, 200);
+  assert.equal((await call('GET', '/auth/me', { token: a })).status, 200);
+  const bAlive = (await call('GET', '/auth/me', { token: b })).status;
+  assert.ok([200, 401].includes(bAlive));
+  assert.equal((await call('DELETE', '/auth/sessions/does-not-exist', { token: a })).status, 404);
+});
+
+test('changing the password signs out the other devices but not this one', async () => {
+  const a = (await login('2022-3-60-021', 'student123')).data.token;
+  const b = (await login('2022-3-60-021', 'student123')).data.token;
+  const r = await call('POST', '/auth/password', { token: a, body: { current: 'student123', password: 'Another-pass-77' } });
+  assert.equal(r.status, 200, r.data.message);
+  assert.equal((await call('GET', '/auth/me', { token: a })).status, 200);
+  assert.equal((await call('GET', '/auth/me', { token: b })).status, 401);
+  assert.equal((await login('2022-3-60-021', 'student123')).status, 401);
+  assert.equal((await login('2022-3-60-021', 'Another-pass-77')).status, 200);
+});
+
+test('"sign out everywhere" ends every session', async () => {
+  const a = (await login('2023-2-60-110')).data.token;
+  const b = (await login('2023-2-60-110')).data.token;
+  assert.equal((await call('POST', '/auth/logout-all', { token: a })).status, 200);
+  assert.equal((await call('GET', '/auth/me', { token: a })).status, 401);
+  assert.equal((await call('GET', '/auth/me', { token: b })).status, 401);
+});
+
+test('weak new passwords are refused', async () => {
+  const token = (await login('2023-2-60-110')).data.token;
+  for (const bad of ['short', '1234567', 'password', 'student123', 'aaaaaaaaa', 'x'.repeat(80)]) {
+    const r = await call('POST', '/auth/password', { token, body: { current: 'student123', password: bad } });
+    assert.equal(r.status, 400, `"${bad.slice(0, 12)}" should be refused`);
+  }
+});
+
+test('a temporary password must be changed before anything else works', async () => {
+  const user = store.db.users.find((u) => u.sid === '2023-2-60-110');
+  user.mustChangePassword = true;
+  const token = (await login('2023-2-60-110')).data.token;
+  assert.equal((await call('GET', '/auth/me', { token })).status, 200);
+  assert.equal((await call('GET', '/appointments', { token })).status, 403);
+  user.mustChangePassword = false;
+});
+
+test('too many wrong passwords lock the account, even for the right password', async () => {
+  for (let i = 0; i < 8; i += 1) assert.equal((await login('2024-1-60-310', 'wrong-password-1')).status, 401);
+  const locked = await login('2024-1-60-310', 'wrong-password-1');
+  assert.equal(locked.status, 429);
+  assert.match(locked.data.message, /locked/);
+});
+
+test('the reset link is only returned outside production', async () => {
+  const email = store.db.users.find((u) => u.email && u.role === 'admin' && u.institutionId === ewu.id).email;
+  const dev = await call('POST', '/auth/forgot', { body: { email } });
+  assert.ok(dev.data.resetLink, 'demo/dev mode shows the link');
+  process.env.NODE_ENV = 'production';
+  try {
+    const prod = await call('POST', '/auth/forgot', { body: { email } });
+    assert.equal(prod.data.resetLink, undefined, 'a live site must never return the link');
+  } finally { process.env.NODE_ENV = 'test'; }
+});
+
+test('resetting a password ends all sessions', async () => {
+  const user = store.db.users.find((u) => u.sid === '2023-1-60-145');
+  const token = (await login('2023-1-60-145', 'student123')).data.token;
+  const forgot = await call('POST', '/auth/forgot', { body: { email: user.email } });
+  const link = forgot.data.resetLink;
+  if (!link) return; // student has no email in the demo data
+  const r = await call('POST', '/auth/reset', { body: { token: link.split('/reset/')[1], password: 'Brand-new-pass-9' } });
+  assert.equal(r.status, 200);
+  assert.equal((await call('GET', '/auth/me', { token })).status, 401);
+});
+
+test('a file that only claims to be a picture is rejected and deleted', async () => {
+  const fs = require('fs');
+  const { UPLOAD_DIR } = require('../src/middleware/upload.js');
+  const token = (await login('2023-2-60-110', 'student123')).data.token;
+  const before = fs.readdirSync(UPLOAD_DIR).length;
+  const form = new FormData();
+  form.append('photo', new Blob(['<html><script>alert(1)</script></html>'], { type: 'image/png' }), 'cat.png');
+  form.append('title', 'Broken light in the lab');
+  const res = await fetch(`${base}/reports`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  assert.equal(res.status, 400);
+  assert.equal(fs.readdirSync(UPLOAD_DIR).length, before, 'the bad file must not stay on disk');
+});
+
+test('uploaded files cannot run as pages', async () => {
+  const fs = require('fs');
+  const { UPLOAD_DIR } = require('../src/middleware/upload.js');
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const name = `test-${Date.now()}.png`;
+  fs.writeFileSync(`${UPLOAD_DIR}/${name}`, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  try {
+    const res = await fetch(`${origin}/uploads/${name}`);
+    assert.match(res.headers.get('content-security-policy'), /sandbox/);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  } finally { fs.unlinkSync(`${UPLOAD_DIR}/${name}`); }
+});

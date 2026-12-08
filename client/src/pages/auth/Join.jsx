@@ -84,7 +84,7 @@ export default function Join() {
         </div>
       )}
       <div className="two">
-        <div className="field"><label htmlFor="j-pw">Password</label><input id="j-pw" type="password" value={f.password} onChange={set('password')} placeholder="At least 6 characters" autoComplete="new-password" />{er('pw')}</div>
+        <div className="field"><label htmlFor="j-pw">Password</label><input id="j-pw" type="password" value={f.password} onChange={set('password')} placeholder="At least 8 characters" autoComplete="new-password" />{er('pw')}</div>
         <div className="field"><label htmlFor="j-pw2">Confirm password</label><input id="j-pw2" type="password" value={f.password2} onChange={set('password2')} autoComplete="new-password" />{er('pw2')}</div>
       </div>
       {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}

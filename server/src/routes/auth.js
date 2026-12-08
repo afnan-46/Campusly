@@ -3,7 +3,9 @@ const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const store = require('../store');
 const { notify } = require('../utils/notify');
-const { hashPassword, checkPassword, toPublic, instPublic, instAccess } = require('../utils/users');
+const { hashPassword, checkPassword, checkMissingUser, passwordProblem, toPublic, instPublic, instAccess } = require('../utils/users');
+const sessions = require('../utils/sessions');
+const throttle = require('../utils/throttle');
 const { planByKey } = require('../config/plans');
 const { requireAuth, signToken } = require('../middleware/auth');
 const { HttpError, ah } = require('../utils/http');
@@ -20,7 +22,7 @@ const SID_RE = /^[A-Za-z0-9][A-Za-z0-9\-/. ]{1,23}$/;
 
 // Slow down password guessing.
 const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, limit: 80, standardHeaders: true, legacyHeaders: false,
+  windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: true, legacyHeaders: false,
   message: { message: 'Too many attempts. Please wait a few minutes and try again.' },
 });
 
@@ -57,22 +59,32 @@ router.post('/login', authLimiter, ah(async (req, res) => {
   const t = TERMS[inst.type];
   const id = String(identifier || '').trim().toLowerCase();
   if (!id || !password) throw new HttpError(400, 'Enter your ID or email and your password.');
+  throttle.check(inst.id, id);
   const user = findMember(inst, id);
-  if (!user || !(await checkPassword(user, password))) throw new HttpError(401, `That password is not correct for ${inst.name}.`);
+  if (!user || !(await (user ? checkPassword(user, password) : checkMissingUser(password)))) {
+    throttle.fail(inst.id, id);
+    throw new HttpError(401, `That password is not correct for ${inst.name}.`);
+  }
+  throttle.clear(inst.id, id);
   if (user.status === 'pending') throw new HttpError(403, `Your account is waiting for approval by ${inst.name}'s admin. You can sign in once it is approved.`);
   if (user.status === 'rejected') throw new HttpError(403, `${inst.name}'s admin did not approve this account. Please contact your institution.`);
   if (role && user.role !== role) {
     throw new HttpError(400, `This is ${user.role === 'admin' ? 'an' : 'a'} ${roleLabel(user.role, t).toLowerCase()} account.`);
   }
-  res.json({ token: signToken(user), user: toPublic(user) });
+  res.json({ token: signToken(user, req), user: toPublic(user) });
 }));
 
 // POST /api/auth/company-login  { email, password }  Campusly owner and company staff.
 router.post(['/company-login', '/owner-login'], authLimiter, ah(async (req, res) => {
   const email = String((req.body || {}).email || '').trim().toLowerCase();
   const user = store.db.users.find((u) => (u.role === 'superadmin' || u.role === 'company') && u.email === email);
-  if (!user || !(await checkPassword(user, (req.body || {}).password || ''))) throw new HttpError(401, 'That email or password is not correct.');
-  res.json({ token: signToken(user), user: toPublic(user) });
+  throttle.check('company', email);
+  if (!user || !(await (user ? checkPassword(user, (req.body || {}).password || '') : checkMissingUser((req.body || {}).password || '')))) {
+    throttle.fail('company', email);
+    throw new HttpError(401, 'That email or password is not correct.');
+  }
+  throttle.clear('company', email);
+  res.json({ token: signToken(user, req), user: toPublic(user) });
 }));
 
 // GET /api/auth/join/:code  Public: which institution and class a join code belongs to.
@@ -123,7 +135,7 @@ router.post('/register', authLimiter, ah(async (req, res) => {
     advisor = db.users.find((u) => u.id === advId && u.role === 'faculty' && u.institutionId === inst.id);
     if (!advisor && !jc) errs.advisor = `Choose your ${t.advisorLong.toLowerCase()} from the list.`;
   }
-  if (String(password).length < 6) errs.pw = 'Use at least 6 characters.';
+  if (passwordProblem(password)) errs.pw = passwordProblem(password);
   if (password2 !== password) errs.pw2 = 'The passwords do not match.';
   if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
 
@@ -143,7 +155,7 @@ router.post('/register', authLimiter, ah(async (req, res) => {
     jc.uses = (jc.uses || 0) + 1;
     notify(user.id, `Welcome to Campusly at ${inst.name}.${advisor ? ` Your ${t.advisor.toLowerCase()} is ${advisor.name}.` : ''}`, '/');
     store.save();
-    return res.status(201).json({ token: signToken(user), user: toPublic(user) });
+    return res.status(201).json({ token: signToken(user, req), user: toPublic(user) });
   }
   db.users.filter((u) => u.institutionId === inst.id && u.role === 'admin')
     .forEach((a) => notify(a.id, `${cleanName} (${cleanSid}) signed up and is waiting for your approval.`, '/people?tab=pending'));
@@ -153,6 +165,35 @@ router.post('/register', authLimiter, ah(async (req, res) => {
 
 // GET /api/auth/me
 router.get('/me', requireAuth, (req, res) => res.json({ user: toPublic(req.user) }));
+
+// POST /api/auth/logout  Ends this session on the server, so the token cannot be used again.
+router.post('/logout', requireAuth, (req, res) => {
+  sessions.revoke(req.session.id);
+  res.json({ message: 'Signed out.' });
+});
+
+// POST /api/auth/logout-all  Ends every session of this account, on all devices (including this one).
+router.post('/logout-all', requireAuth, (req, res) => {
+  const ended = sessions.revokeAll(req.user.id);
+  res.json({ message: 'Signed out everywhere.', ended });
+});
+
+// GET /api/auth/sessions  Your signed-in devices.
+router.get('/sessions', requireAuth, (req, res) => {
+  res.json({
+    sessions: sessions.listFor(req.user.id).map((s) => ({
+      id: s.id, device: s.device, ip: s.ip, createdAt: s.createdAt, lastSeenAt: s.lastSeenAt, expiresAt: s.expiresAt, current: s.id === req.session.id,
+    })),
+  });
+});
+
+// DELETE /api/auth/sessions/:id  Signs one of your devices out.
+router.delete('/sessions/:id', requireAuth, (req, res) => {
+  const s = sessions.listFor(req.user.id).find((x) => x.id === req.params.id);
+  if (!s) throw new HttpError(404, 'That device is not signed in.');
+  sessions.revoke(s.id);
+  res.json({ message: 'Device signed out.' });
+});
 
 // PATCH /api/auth/me  { phone, smsAlerts }  Your own mobile number and SMS switch. An empty phone removes it.
 router.patch('/me', requireAuth, (req, res) => {
@@ -176,12 +217,13 @@ router.patch('/me', requireAuth, (req, res) => {
 router.post('/password', requireAuth, ah(async (req, res) => {
   const { current = '', password = '' } = req.body || {};
   if (!(await checkPassword(req.user, current))) throw new HttpError(400, 'Your current password is not correct.');
-  if (String(password).length < 6) throw new HttpError(400, 'Use at least 6 characters for the new password.');
+  if (passwordProblem(password)) throw new HttpError(400, passwordProblem(password));
   if (String(password) === String(current)) throw new HttpError(400, 'Choose a new password that is different from the current one.');
   req.user.passwordHash = await hashPassword(password);
   req.user.mustChangePassword = false;
+  const ended = sessions.revokeAll(req.user.id, req.session.id); // other devices must sign in again
   store.save();
-  res.json({ message: 'Password changed.', user: toPublic(req.user) });
+  res.json({ message: ended ? `Password changed. ${ended} other device${ended === 1 ? ' was' : 's were'} signed out.` : 'Password changed.', user: toPublic(req.user) });
 }));
 
 // POST /api/auth/forgot  { email, institutionId? }
@@ -198,8 +240,9 @@ router.post('/forgot', authLimiter, (req, res, next) => {
     store.save();
     const link = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset/${token}`;
     // No email service is connected: print the link, and in demo mode return it.
-    console.log(`Password reset link for ${email}: ${link}`);
-    if (demoMode()) out.resetLink = link;
+    if (process.env.NODE_ENV !== 'production') console.log(`Password reset link for ${email}: ${link}`);
+    // Never hand the link out on a live site: anyone who knew an email could take over the account.
+    if (demoMode() && process.env.NODE_ENV !== 'production') out.resetLink = link;
   }
   res.json(out);
 });
@@ -207,7 +250,7 @@ router.post('/forgot', authLimiter, (req, res, next) => {
 // POST /api/auth/reset  { token, password }
 router.post('/reset', authLimiter, ah(async (req, res) => {
   const { token = '', password = '' } = req.body || {};
-  if (String(password).length < 6) throw new HttpError(400, 'Use at least 6 characters.');
+  if (passwordProblem(password)) throw new HttpError(400, passwordProblem(password));
   const hash = sha(token);
   const user = store.db.users.find((u) => u.resetTokenHash === hash && u.resetTokenExpires > Date.now());
   if (!user) throw new HttpError(400, 'This reset link is invalid or has expired. Request a new one.');
@@ -215,6 +258,7 @@ router.post('/reset', authLimiter, ah(async (req, res) => {
   user.mustChangePassword = false;
   delete user.resetTokenHash;
   delete user.resetTokenExpires;
+  sessions.revokeAll(user.id); // a reset signs the person out everywhere
   store.save();
   res.json({ message: 'Password updated. You can sign in now.' });
 }));

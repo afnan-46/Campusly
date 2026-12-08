@@ -18,8 +18,8 @@ Free setup: **MongoDB Atlas** (database) + **Render** (hosting). Takes about 15 
 
 The first start fills an empty database with demo data (see README for demo accounts).
 
-## 3. Before real customers
-- Set `DEMO_MODE` to `false` in Render → Environment, so demo accounts are not shown on the sign-in page.
+## 3. Before real customers (see also docs/SECURITY.md)
+- Set `DEMO_MODE` to `false` in Render → Environment, so demo accounts and their passwords are not shown on the sign-in page. Render will also create a strong `JWT_SECRET` for you.
 - Change the demo passwords, or empty the demo data.
 - To send real SMS, set `SMS_PROVIDER=http`, `SMS_API_URL`, `SMS_API_KEY`, `SMS_SENDER_ID` (see `server/.env.example`). Never put the key in code.
 

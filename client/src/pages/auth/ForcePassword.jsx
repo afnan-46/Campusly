@@ -14,7 +14,7 @@ export default function ForcePassword() {
   const [busy, setBusy] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    if (pw.length < 6) { setErr('Use at least 6 characters for your new password.'); return; }
+    if (pw.length < 8) { setErr('Use at least 8 characters for your new password.'); return; }
     if (pw !== pw2) { setErr('The new passwords do not match.'); return; }
     setBusy(true); setErr('');
     try {
@@ -29,7 +29,7 @@ export default function ForcePassword() {
       <p className="sub">Hi {user.name.split(' ')[0]}. You signed in with a temporary password. Set a new one that only you know.</p>
       <form onSubmit={submit} noValidate>
         <div className="field"><label htmlFor="fp-cur">Temporary password</label><input id="fp-cur" type="password" autoFocus value={cur} onChange={(e) => setCur(e.target.value)} autoComplete="current-password" /></div>
-        <div className="field"><label htmlFor="fp-new">New password</label><input id="fp-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 6 characters" autoComplete="new-password" /></div>
+        <div className="field"><label htmlFor="fp-new">New password</label><input id="fp-new" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" autoComplete="new-password" /></div>
         <div className="field"><label htmlFor="fp-new2">Confirm new password</label><input id="fp-new2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></div>
         {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}
         <button className="btn lg mt" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save and continue'}</button>

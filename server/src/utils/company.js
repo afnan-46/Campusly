@@ -15,8 +15,9 @@ const TRX_RE = /^[A-Za-z0-9]{8,12}$/;
 
 // A first password that is easy to read out over the phone. The person must change it on first sign-in.
 function tempPassword() {
-  const words = ['Rose', 'Lotus', 'River', 'Mango', 'Tiger', 'Sun', 'Hill', 'Rain'];
-  return `${words[crypto.randomInt(words.length)]}-${crypto.randomInt(1000, 9999)}`;
+  const words = ['Rose', 'Lotus', 'River', 'Mango', 'Tiger', 'Sun', 'Hill', 'Rain', 'Moon', 'Star', 'Palm', 'Jute', 'Lily', 'Cloud', 'Bird', 'Leaf'];
+  const pick = () => words[crypto.randomInt(words.length)];
+  return `${pick()}-${pick()}-${crypto.randomInt(1000, 9999)}`;
 }
 
 const trxTaken = (trx) => {

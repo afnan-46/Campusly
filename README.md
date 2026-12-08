@@ -3,8 +3,11 @@
 Appointments and campus reports for **schools, colleges and universities** in Bangladesh.
 Campusly is sold to institutions as a monthly subscription. Students and teachers always use it free.
 
+**Live demo:** https://campusly-g2jx.onrender.com (free hosting: the first visit after a quiet period takes about a minute to wake up).
+Demo accounts are listed [below](#demo-accounts).
+
 * **Frontend:** React 18, React Router, Vite (installable PWA, works offline for saved pages)
-* **Backend:** Node.js, Express, JWT, bcrypt, Multer
+* **Backend:** Node.js, Express, JWT with server-side sessions, bcrypt, Multer, Helmet
 * **Database:** MongoDB
 * **Phone app:** Expo (React Native), for students, teachers and office staff
 
@@ -25,29 +28,36 @@ Plans: **Starter ৳2,000**, **Standard ৳5,000**, **Premium ৳12,000** per mo
 
 ## Install and run (Windows)
 
-You need **Node.js 18+** (22.13+ for the phone app) and **MongoDB Community Server** running on the computer.
+You need **Node.js 18+** (22.13+ for the phone app), **Git**, and **MongoDB Community Server** running on the computer.
 MongoDB Compass is optional, to look at the data.
 The default address is `mongodb://127.0.0.1:27017/campusly`.
 
-Open the `campusly` folder in VS Code, then **Terminal > New Terminal**. Run one step at a time:
+Run one step at a time in a terminal (for example **Terminal > New Terminal** in VS Code):
 
-1. Install everything (once, with internet):
+1. Download the code (once):
+
+   ```
+   git clone https://github.com/afnan-46/Campusly.git
+   cd Campusly
+   ```
+
+2. Install everything (once, with internet):
 
    ```
    npm run install-all
    ```
 
-2. Build the site and start the server:
+3. Build the site and start the server:
 
    ```
    npm start
    ```
 
-3. Open http://localhost:5000
+4. Open http://localhost:5000
 
 To stop it, press **Ctrl + C**.
 
-For development with auto reload, use `npm run dev` instead of step 2 and open http://localhost:5173 (the API runs on 5000).
+For development with auto reload, use `npm run dev` instead of step 3 and open http://localhost:5173 (the API runs on 5000).
 
 To use another MongoDB (for example Atlas), copy `server/.env.example` to `server/.env`
 and set `MONGO_URI`. Before going live, also set a long random `JWT_SECRET` and `DEMO_MODE=false`.
@@ -55,8 +65,9 @@ Keep `server/.env` private.
 
 ### Demo accounts
 
-The first start fills an empty database with demo data. 
+The first start fills an empty database with demo data. The same accounts work on the live demo.
 **`npm run seed` deletes all current data** and fills the database with demo data again.
+Admins and the Campusly team are signed out after 2 hours without use; others after 24 hours.
 
 | Who | Sign in with | Password |
 |-----|--------------|----------|
@@ -70,7 +81,7 @@ The first start fills an empty database with demo data.
 
 ### Windows notes
 
-* Extract the zip into a **single** folder. Do not leave `campusly\campusly` nested.
+* Keep the project in a **single** folder. Do not leave `Campusly\Campusly` nested.
 * Use `npm run install-all`, not plain `npm install` in the root. It installs each part once
   and skips install scripts, which avoids the endless-install loop.
 * Do not run `npm audit fix`. It can install versions that do not fit together.
@@ -82,13 +93,20 @@ HTTPS and security headers, rate limits, server-side sessions with logout and a 
 
 ## Go live
 
-A free live version (Render + MongoDB Atlas, or any Docker host) is described in [DEPLOY.md](DEPLOY.md). `render.yaml` and `Dockerfile` are included.
+The live demo runs on **Render** (free web service, built from `render.yaml` and the `Dockerfile`) with **MongoDB Atlas** (free M0 cluster).
+Step-by-step setup: [DEPLOY.md](DEPLOY.md).
+
+To publish new code: push to GitHub, then in Render open the **campusly** service and choose **Manual Deploy → Deploy latest commit**.
 
 ## How subscriptions work
 
 1. An institution applies on the public site (trial or paid with a TrxID).
 2. The Campusly team approves it in the company portal. This creates the institution and its
-   admin, and shows a temporary password to pass on. The admin must change it at first sign-in.
+   admin, and shows a temporary password once. The admin gets in either way:
+   * **Set their own password:** open **Check application** and enter the application number, email and the
+     mobile number used to apply. An approved application then shows a "Set your admin password" form.
+     This works once, within 14 days of approval.
+   * **Temporary password:** the Campusly team sends it by phone or email. The admin must change it at first sign-in.
 3. Renewals are sent by the admin from **Billing** with a TrxID. The company team verifies them in **Payments**.
 4. When a plan ends or is suspended, the institution is **paused**: students and teachers see a neutral
    "access paused, please contact your administrator" notice. Only the admin can open Billing to renew.
@@ -144,12 +162,14 @@ What exists and how to try it: [mobile/NEARBY.md](mobile/NEARBY.md).
 ## What is tested and what is not
 
 Checked on 3 December 2026 on one Windows computer, with temporary test databases.
+Updated on 9 December 2026 after the security work and the first live deploy.
 
 **Tested, passed**
 
 | What | Result |
 |---|---|
-| Server tests for SMS, Messages and campus-server mode: `npm test --prefix server` | 31 of 31 |
+| Server tests for SMS, Messages, campus-server mode, security and sessions: `npm test --prefix server` | 48 of 48 |
+| Live deploy on Render with MongoDB Atlas: site opens, admin sign-in works | OK |
 | Client build: `npm run build` | No errors |
 | Website in a desktop browser (Edge) | 19 of 19 |
 | Phone app in a desktop browser, at phone size | 27 of 27 |
@@ -170,7 +190,7 @@ The server tests need MongoDB running. They use their own temporary database, no
 * **Real SMS.** No provider was connected.
 * **Real payments.** The company team checks the bKash or Nagad transaction ID by hand.
 * Campus-server mode with a real router and many phones.
-* Many users at the same time, MongoDB Atlas, and online hosting.
+* Many users at the same time. (MongoDB Atlas and Render hosting were only checked with a sign-in.)
 * Saving an Excel import (only the preview was checked this time), and the owner confirming a payment.
 * Browsers other than Edge.
 
@@ -179,3 +199,5 @@ The server tests need MongoDB running. They use their own temporary database, no
 * The server marks changes as saved before MongoDB confirms them. If MongoDB fails at that moment, the last changes can be lost.
 * A report written offline on the website is dropped if the server refuses it later.
 * The **All reports** button on the admin home page is hard to see in light mode.
+* On free hosting, uploaded report photos are lost when the server restarts.
+* The Excel import library (`xlsx`) has known security issues with untrusted files. See [docs/SECURITY.md](docs/SECURITY.md).

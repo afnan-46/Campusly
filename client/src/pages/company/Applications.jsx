@@ -37,7 +37,7 @@ function Detail({ app, onClose, onChanged }) {
     return (
       <Modal title="Institution is ready" sub="Send these sign-in details to the contact person." onClose={onClose}
         footer={<button className="btn" onClick={onClose}>Done</button>}>
-        <Credentials {...creds} note="Send this to the admin by phone or email. This password is shown only now. They must change it on first sign-in." />
+        <Credentials {...creds} note="Send this to the admin by phone or email, or tell them to open Check application with their application number, email and mobile number to set their own password. This password is shown only now." />
       </Modal>
     );
   }

@@ -258,6 +258,7 @@ async function seedDatabase() {
   });
 
   await store.save();
+  await require('./demoExtras').ensureDemoExtras();
   const count = (role) => db.users.filter((u) => u.role === role).length;
   if (!process.env.OWNER_PASSWORD) console.log(`Campusly owner (owner@campusly.com.bd) password: ${ownerPw}  (shown once; change it after signing in)`);
   if (!process.env.COMPANY_PASSWORD) console.log(`Campusly office staff password: ${companyPw}  (shown once)`);

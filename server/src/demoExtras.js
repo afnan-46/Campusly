@@ -1,0 +1,207 @@
+// Extra demo content: a staff account for every office, reports for every office in every state,
+// and a few message threads, so each demo account has something real to show.
+// Safe to run many times: it only adds what is missing (matched by email, report code or message id),
+// and only for the three demo institutions. It never changes or removes existing data.
+const store = require('./store');
+const { hashPassword } = require('./utils/users');
+
+const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
+
+// [shortName, name] of each demo institution, and what it should have.
+const DEMO = [
+  {
+    shortName: 'EWU', name: 'East West University',
+    staff: [
+      { name: 'Mehnaz Kabir', email: 'studentservices@ewubd.edu', title: 'Student services officer', office: 'Student Services' },
+    ],
+    reports: [
+      { code: 'CP-1045', title: 'Seniors ragging first-year students near the cafeteria', category: 'Misconduct or bullying', location: 'Cafeteria',
+        description: 'A group of seniors make new students sing and take their seats at lunch time. Some first-years have stopped coming to the cafeteria.',
+        priority: 'Urgent', anonymous: true, reporter: '2023-2-60-110', dept: 'Student Welfare', status: 'In progress',
+        history: [['Submitted', 30, '', 'Anonymous'], ['Acknowledged', 26, 'Thank you for telling us. We are looking into it today.', 'Student Welfare'], ['In progress', 6, 'Meeting with the students involved and their advisors on Sunday.', 'Student Welfare']] },
+      { code: 'CP-1046', title: 'Transcript request pending for three weeks', category: 'Something else', location: 'Admin building',
+        description: 'I applied for an official transcript for a scholarship. The deadline is next week and there is no update.',
+        priority: 'Normal', anonymous: false, reporter: '2022-3-60-021', dept: 'Student Services', status: 'Resolved',
+        history: [['Submitted', 70, '', 'Arif Hossain'], ['Acknowledged', 60, 'Found your request, it was missing a signature.', 'Student Services'], ['Resolved', 20, 'Transcript is ready. Collect it from the Registrar counter with your ID card.', 'Student Services']] },
+      { code: 'CP-1047', title: 'Cannot log in to the student portal after a password reset', category: 'Internet or IT', location: 'Student portal',
+        description: 'The portal says my account is locked since I reset my password on Friday.',
+        priority: 'Normal', anonymous: false, reporter: '2023-1-60-145', dept: 'IT Support', status: 'Resolved',
+        history: [['Submitted', 44, '', 'Nusrat Jahan'], ['Acknowledged', 40, '', 'IT Support'], ['Resolved', 30, 'Account unlocked. Please sign in again and change your password.', 'IT Support']] },
+      { code: 'CP-1048', title: 'Main gate light does not work at night', category: 'Safety incident', location: 'Main gate',
+        description: 'The area outside the main gate is completely dark after 7 pm when evening classes end.',
+        priority: 'Urgent', anonymous: false, reporter: 'sadia.islam@ewubd.edu', dept: 'Proctor Office', status: 'Resolved',
+        history: [['Submitted', 80, '', 'Sadia Islam'], ['Acknowledged', 76, 'Security guards will stand at the gate until it is fixed.', 'Proctor Office'], ['In progress', 70, 'Electrician called.', 'Proctor Office'], ['Resolved', 50, 'New flood light installed at the main gate.', 'Proctor Office']] },
+      { code: 'CP-1049', title: 'Washroom tap broken on the 2nd floor', category: 'Classroom or facility', location: '2nd floor washroom',
+        description: 'The tap in the men\'s washroom keeps running and the floor is wet.',
+        priority: 'Normal', anonymous: false, reporter: '2022-1-60-087', dept: 'Facilities & Maintenance', status: 'Resolved',
+        history: [['Submitted', 14, '', 'Rafiq Ahmed'], ['Acknowledged', 12, '', 'Facilities & Maintenance'], ['Resolved', 6, 'Tap replaced by the plumber.', 'Facilities & Maintenance']] },
+      { code: 'CP-1050', title: 'Offensive messages about a classmate in a course group', category: 'Misconduct or bullying', location: 'Online course group',
+        description: 'Someone keeps posting insulting edited photos of a classmate in our course Messenger group.',
+        priority: 'Normal', anonymous: true, reporter: '2022-1-60-087', dept: 'Student Welfare', status: 'Submitted',
+        history: [['Submitted', 2, '', 'Anonymous']] },
+    ],
+    messages: [
+      ['mahfuz.rahman@ewubd.edu', '2023-1-60-145', 30, 'Nusrat, please bring your updated course plan to Sunday\'s advising meeting.'],
+      ['2023-1-60-145', 'mahfuz.rahman@ewubd.edu', 29, 'Yes sir, I will. Should I include the capstone pre-requisites too?'],
+      ['mahfuz.rahman@ewubd.edu', '2023-1-60-145', 28, 'Yes, list them. We will check if you can start next semester.'],
+      ['studentservices@ewubd.edu', '2022-3-60-021', 20, 'Arif, your transcript is ready at the Registrar counter (CP-1046).'],
+      ['2022-3-60-021', 'studentservices@ewubd.edu', 19, 'Thank you so much, I will collect it today.'],
+      ['2023-2-60-110', 'farhana.akter@ewubd.edu', 3, 'Ma\'am, is the CSE302 lab quiz still on Monday?'],
+    ],
+  },
+  {
+    shortName: 'GMC', name: 'Greenfield Model College',
+    staff: [
+      { name: 'Mahmuda Khatun', email: 'office@greenfield.edu.bd', title: 'Office secretary', office: "Principal's Office" },
+      { name: 'Anwar Hossain', email: 'sciencelab@greenfield.edu.bd', title: 'Science lab assistant', office: 'Science Lab' },
+      { name: 'Md. Shahidul Islam', email: 'discipline@greenfield.edu.bd', title: 'Convener, Discipline Committee', office: 'Discipline Committee' },
+    ],
+    reports: [
+      { code: 'CP-1004', title: 'Burette stand broken in the chemistry lab', category: 'Lab equipment', location: 'Chemistry lab',
+        description: 'Two burette stands are cracked. During titration practice one fell and acid spilled on the table.',
+        priority: 'Urgent', anonymous: false, reporter: 'karim@greenfield.edu.bd', dept: 'Science Lab', status: 'In progress',
+        history: [['Submitted', 28, '', 'Md. Abdul Karim'], ['Acknowledged', 25, 'Spill cleaned; the stands are removed from use.', 'Science Lab'], ['In progress', 8, 'New stands ordered from the supplier.', 'Science Lab']] },
+      { code: 'CP-1005', title: 'Students smoking behind the canteen', category: 'Misconduct or bullying', location: 'Canteen',
+        description: 'Some students smoke behind the canteen during the break and the smoke comes into the canteen.',
+        priority: 'Normal', anonymous: true, reporter: 'GMC-24-0157', dept: 'Discipline Committee', status: 'Acknowledged',
+        history: [['Submitted', 20, '', 'Anonymous'], ['Acknowledged', 15, 'Teachers on duty will check the area during breaks.', 'Discipline Committee']] },
+      { code: 'CP-1006', title: 'Testimonial certificate is delayed', category: 'Something else', location: 'Office',
+        description: 'I applied for a testimonial for university admission ten days ago.',
+        priority: 'Normal', anonymous: false, reporter: 'GMC-24-0112', dept: "Principal's Office", status: 'Resolved',
+        history: [['Submitted', 60, '', 'Tahmid Hasan'], ['Acknowledged', 50, '', "Principal's Office"], ['Resolved', 15, 'Testimonial signed. Collect it from the office.', "Principal's Office"]] },
+      { code: 'CP-1007', title: 'Open electric wire near the staircase', category: 'Safety incident', location: 'Main staircase',
+        description: 'A live wire is hanging from the switch board on the first floor landing.',
+        priority: 'Urgent', anonymous: false, reporter: 'shirin@greenfield.edu.bd', dept: 'Facilities', status: 'Resolved',
+        history: [['Submitted', 48, '', 'Shirin Akter'], ['Acknowledged', 47, 'Power to that board switched off.', 'Facilities'], ['Resolved', 40, 'Electrician fixed and covered the board.', 'Facilities']] },
+      { code: 'CP-1008', title: 'Projector cable missing in Room 101', category: 'Internet or IT', location: 'Room 101',
+        description: 'The HDMI cable is missing, so the projector cannot be used.',
+        priority: 'Normal', anonymous: false, reporter: 'nazmul@greenfield.edu.bd', dept: 'IT & Computer Lab', status: 'Resolved',
+        history: [['Submitted', 18, '', 'Nazmul Hoque'], ['Resolved', 10, 'New HDMI cable fixed to the desk.', 'IT & Computer Lab']] },
+    ],
+    messages: [
+      ['karim@greenfield.edu.bd', 'GMC-24-0112', 12, 'Tahmid, solve the Chapter 3 problems before our meeting.'],
+      ['GMC-24-0112', 'karim@greenfield.edu.bd', 11, 'Okay sir, I have done half already.'],
+      ['office@greenfield.edu.bd', 'GMC-24-0112', 15, 'Your testimonial is signed. Please collect it from the office.'],
+    ],
+  },
+  {
+    shortName: 'SHS', name: 'Sunrise High School',
+    faculty: [
+      { name: 'Kamal Uddin', email: 'kamal@sunrise.edu.bd', title: 'Assistant Teacher, English', room: 'Teachers room',
+        hours: [{ day: 0, start: '11:00', end: '12:00' }, { day: 3, start: '11:00', end: '12:00' }] },
+    ],
+    courses: [['ENG', 'English', 'Class 7 to 9', 'kamal@sunrise.edu.bd']],
+    students: [
+      { name: 'Tanha Akter', sid: '9B-03', dept: 'Class 9', advisor: 'kamal@sunrise.edu.bd', courses: ['ENG'] },
+      { name: 'Rifat Hossain', sid: '7A-11', dept: 'Class 7', advisor: 'kamal@sunrise.edu.bd', courses: ['ENG'] },
+    ],
+    staff: [
+      { name: 'Shahana Parvin', email: 'headoffice@sunrise.edu.bd', title: 'Office clerk', office: "Head Teacher's Office" },
+      { name: 'Rubel Mia', email: 'computerlab@sunrise.edu.bd', title: 'Computer lab assistant', office: 'Computer Lab' },
+      { name: 'Nurul Amin', email: 'discipline@sunrise.edu.bd', title: 'Assistant Head Teacher', office: 'Discipline Committee' },
+    ],
+    reports: [
+      { code: 'CP-1003', title: 'Four computers do not start in the computer lab', category: 'Lab equipment', location: 'Computer lab',
+        description: 'PCs 2, 5, 6 and 9 show no power. Students share computers in ICT class.',
+        priority: 'Normal', anonymous: false, reporter: 'habib@sunrise.edu.bd', dept: 'Computer Lab', status: 'In progress',
+        history: [['Submitted', 34, '', 'Habib Ullah'], ['Acknowledged', 30, '', 'Computer Lab'], ['In progress', 9, 'Two power supplies replaced; two more coming on Sunday.', 'Computer Lab']] },
+      { code: 'CP-1004', title: 'No internet in the computer lab during ICT class', category: 'Internet or IT', location: 'Computer lab',
+        description: 'The lab router light is red and no computer can open websites.',
+        priority: 'Normal', anonymous: false, reporter: 'rokeya@sunrise.edu.bd', dept: 'Computer Lab', status: 'Resolved',
+        history: [['Submitted', 26, '', 'Rokeya Sultana'], ['Acknowledged', 24, '', 'Computer Lab'], ['Resolved', 18, 'Router restarted and the internet bill paid.', 'Computer Lab']] },
+      { code: 'CP-1005', title: 'Broken window glass in the Class 9 room', category: 'Safety incident', location: 'Class 9 room',
+        description: 'A window pane is cracked and pieces are falling near the back benches.',
+        priority: 'Urgent', anonymous: false, reporter: '9B-03', dept: "Head Teacher's Office", status: 'Resolved',
+        history: [['Submitted', 50, '', 'Tanha Akter'], ['Acknowledged', 49, 'Back benches moved away from the window.', "Head Teacher's Office"], ['Resolved', 26, 'New glass fitted.', "Head Teacher's Office"]] },
+      { code: 'CP-1006', title: 'Please add a fan in the library corner', category: 'Something else', location: 'Library',
+        description: 'The reading corner is very hot in the afternoon and there is no fan.',
+        priority: 'Normal', anonymous: false, reporter: '8A-15', dept: "Head Teacher's Office", status: 'Submitted',
+        history: [['Submitted', 5, '', 'Nabila Islam']] },
+      { code: 'CP-1007', title: 'No water in the toilet block since morning', category: 'Classroom or facility', location: 'Toilet block',
+        description: 'None of the taps work in the girls\' toilet block.',
+        priority: 'Urgent', anonymous: false, reporter: '8A-15', dept: 'Facilities', status: 'Resolved',
+        history: [['Submitted', 9, '', 'Nabila Islam'], ['Acknowledged', 8, 'Checking the water pump.', 'Facilities'], ['Resolved', 4, 'Pump repaired; water is back.', 'Facilities']] },
+      { code: 'CP-1008', title: 'A Class 7 student was pushed on the stairs', category: 'Misconduct or bullying', location: 'Main staircase',
+        description: 'Two older boys pushed a Class 7 student on the stairs after school. He hurt his knee.',
+        priority: 'Urgent', anonymous: false, reporter: '7A-11', dept: 'Discipline Committee', status: 'In progress',
+        history: [['Submitted', 22, '', 'Rifat Hossain'], ['Acknowledged', 20, 'Thank you for reporting. A teacher will talk to you tomorrow.', 'Discipline Committee'], ['In progress', 3, 'Parents of the students involved called for a meeting.', 'Discipline Committee']] },
+    ],
+    messages: [
+      ['rokeya@sunrise.edu.bd', '8A-07', 6, 'Ayan, your mother can meet me on Sunday after the 4th period.'],
+      ['8A-07', 'rokeya@sunrise.edu.bd', 5, 'Thank you madam, I will tell her.'],
+      ['discipline@sunrise.edu.bd', '7A-11', 20, 'Rifat, are you feeling better? Please meet me in the teachers room tomorrow.'],
+      ['7A-11', 'discipline@sunrise.edu.bd', 19, 'Yes sir, my knee is better. I will come.'],
+    ],
+  },
+];
+
+async function ensureDemoExtras() {
+  const db = store.db;
+  let added = 0;
+  const hash = {};
+  const pw = async (role) => { hash[role] = hash[role] || await hashPassword(`${role}123`); return hash[role]; };
+
+  for (const d of DEMO) {
+    const inst = db.institutions.find((i) => i.shortName === d.shortName && i.name === d.name);
+    if (!inst || !db.users.some((u) => u.institutionId === inst.id && u.isDemo)) continue;
+    const users = () => db.users.filter((u) => u.institutionId === inst.id);
+    const byKey = (k) => users().find((u) => (u.email && u.email === k) || (u.sid && u.sid === k));
+
+    for (const f of d.faculty || []) {
+      if (byKey(f.email)) continue;
+      db.users.push({ id: store.newId(), institutionId: inst.id, role: 'faculty', status: 'active', isDemo: true, createdAt: ago(300), passwordHash: await pw('faculty'),
+        ...f, hours: f.hours.map((h) => ({ _id: store.newId(), ...h })) });
+      added += 1;
+    }
+    for (const [code, title, section, by] of d.courses || []) {
+      const f = byKey(by);
+      if (f && !db.courses.some((c) => c.institutionId === inst.id && c.code === code)) { db.courses.push({ institutionId: inst.id, code, title, section, facultyId: f.id }); added += 1; }
+    }
+    for (const s of d.students || []) {
+      if (byKey(s.sid)) continue;
+      const adv = s.advisor ? byKey(s.advisor) : null;
+      if (s.dept && !inst.groups.includes(s.dept)) inst.groups.push(s.dept);
+      db.users.push({ id: store.newId(), institutionId: inst.id, role: 'student', status: 'active', isDemo: true, createdAt: ago(300), passwordHash: await pw('student'),
+        name: s.name, sid: s.sid, email: '', dept: s.dept, advisorId: adv ? adv.id : null, courses: s.courses || [] });
+      added += 1;
+    }
+    for (const s of d.staff) {
+      if (byKey(s.email)) continue;
+      if (!inst.offices.includes(s.office)) inst.offices.push(s.office);
+      db.users.push({ id: store.newId(), institutionId: inst.id, role: 'staff', status: 'active', isDemo: true, createdAt: ago(300), passwordHash: await pw('staff'), ...s });
+      added += 1;
+    }
+    for (const { reporter, history, ...r } of d.reports) {
+      if (db.reports.some((x) => x.institutionId === inst.id && x.code === r.code)) continue;
+      const who = byKey(reporter);
+      if (!who) continue;
+      db.reports.push({
+        institutionId: inst.id, photo: null, ...r, reporterId: who.id, reporterName: who.name,
+        history: history.map(([status, h, note, by]) => ({ status, at: ago(h), note: note || '', by: by || '', kind: null })),
+        createdAt: ago(history[0][1]),
+      });
+      const n = Number(r.code.replace(/\D/g, ''));
+      if (n > (inst.reportCounter || 0)) inst.reportCounter = n;
+      if (r.status === 'Submitted') {
+        users().filter((u) => u.role === 'admin' || (u.role === 'staff' && u.office === r.dept))
+          .forEach((u) => db.notifications.push({ id: store.newId(), to: u.id, text: `New report ${r.code} for ${r.dept}.`, link: '/queue', read: false, createdAt: ago(history[0][1]) }));
+      }
+      added += 1;
+    }
+    for (let i = 0; i < d.messages.length; i += 1) {
+      const [from, to, h, text] = d.messages[i];
+      const clientId = `demo-${d.shortName.toLowerCase()}-${i + 1}`;
+      const a = byKey(from); const b = byKey(to);
+      if (!a || !b || db.messages.some((m) => m.fromId === a.id && m.clientId === clientId)) continue;
+      db.messages.push({ id: store.newId(), institutionId: inst.id, fromId: a.id, toId: b.id, text, createdAt: ago(h), readAt: h > 4 ? ago(h - 1) : null, clientId });
+      added += 1;
+    }
+  }
+  if (added) {
+    await store.save();
+    console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages).`);
+  }
+  return added;
+}
+
+module.exports = { ensureDemoExtras };

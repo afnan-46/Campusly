@@ -97,6 +97,10 @@ async function start() {
     console.log('No data yet: adding demo institutions, accounts and sample data.');
     await seedDatabase();
   }
+  // Fills in demo staff, reports and messages the demo institutions are missing (never touches real data).
+  if (String(process.env.DEMO_MODE).toLowerCase() !== 'false') {
+    try { await require('./demoExtras').ensureDemoExtras(); } catch (e) { console.warn('Demo content skipped:', e.message); }
+  }
   closeInterrupted();
   warnExpiringPlans();
   setInterval(warnExpiringPlans, 60 * 60 * 1000);

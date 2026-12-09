@@ -192,3 +192,4 @@ button.stat:hover{transform:none;border-color:var(--line-2);box-shadow:none}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   .stat{border-radius:12px}
 }
+.btn.outline-white{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:none}

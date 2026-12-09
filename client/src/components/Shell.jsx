@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Icon from './Icon';
 import Logo from './Logo';
-import ThemeButton from './ThemeButton';
+import ThemeButton, { ThemeSwitch } from './ThemeButton';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/api';
 import { fmtStamp, initials, shortDate, subFor } from '../lib/format';
@@ -11,11 +11,11 @@ import { roleLabel } from '../lib/terms';
 // [path, long label, short label (phone), icon, main?]  "main" items stay on the phone's bottom bar; the rest go under "More".
 function navFor(role, t) {
   return {
-    student: [['/', 'Home', 'Home', 'home', 1], ['/advisor', `My ${t.advisor.toLowerCase()}`, t.advisor.split(' ')[0], 'advisor', 1], ['/instructors', `${t.instructor}s`, t.courses, 'course', 1], ['/appointments', 'Appointments', 'Bookings', 'cal', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
-    faculty: [['/', 'Home', 'Home', 'home', 1], ['/schedule', 'Schedule', 'Schedule', 'cal', 1], ['/hours', 'Office hours', 'Hours', 'clock', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
+    student: [['/', 'Home', 'Home', 'home', 1], ['/advisor', `My ${t.advisor.toLowerCase()}`, t.advisor.split(' ')[0], 'advisor'], ['/instructors', `${t.instructor}s`, t.courses, 'course'], ['/appointments', 'Appointments', 'Bookings', 'cal', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
+    faculty: [['/', 'Home', 'Home', 'home', 1], ['/schedule', 'Schedule', 'Schedule', 'cal', 1], ['/hours', 'Office hours', 'Hours', 'clock'], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     staff: [['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     admin: [['/', 'Overview', 'Home', 'home', 1], ['/people', 'People', 'People', 'users', 1], ['/courses', t.courses, t.courses, 'course'], ['/join-codes', 'Class codes', 'Codes', 'key'], ['/offices', 'Offices', 'Offices', 'building'],
-      ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet', 1], ['/sms-log', 'SMS log', 'SMS', 'send'], ['/settings', 'Settings', 'Settings', 'settings']],
+      ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet'], ['/sms-log', 'SMS log', 'SMS', 'send'], ['/settings', 'Settings', 'Settings', 'settings']],
     company: [['/', 'Overview', 'Home', 'home', 1], ['/applications', 'Applications', 'Inbox', 'inbox', 1], ['/institutions', 'Institutions', 'Schools', 'university', 1], ['/payments', 'Payments', 'Payments', 'wallet', 1], ['/team', 'Team', 'Team', 'users'], ['/account', 'My account', 'Account', 'key']],
   }[role === 'superadmin' ? 'company' : role];
 }
@@ -73,9 +73,8 @@ export default function Shell() {
   const badges = useBadges(user, liveTick, loc.pathname, notifs);
   const items = navFor(user.role, t);
   const mainItems = items.filter((i) => i[4]);
-  // Students, teachers and office staff reach Settings from the top bar on phones, so they need no More menu.
-  const topSettings = ['student', 'faculty', 'staff'].includes(user.role);
-  const moreItems = topSettings ? [] : items.filter((i) => !i[4]);
+  // On phones the bottom bar holds at most four main pages; everything else, dark mode and sign out are under "More".
+  const moreItems = items.filter((i) => !i[4]);
 
   useEffect(() => { document.body.classList.toggle('company', isCompany); return () => document.body.classList.remove('company'); }, [isCompany]);
   useEffect(() => { setOpen(false); setMore(false); window.scrollTo(0, 0); }, [loc.pathname]);
@@ -119,17 +118,23 @@ export default function Shell() {
         <div className="rail-logo"><Logo sub={isCompany ? 'Company portal' : `${inst ? inst.shortName : ''}, ${role.toLowerCase()}`} /></div>
         <nav className="nav" aria-label="Main">
           {items.map(([to, l, s, ic, main]) => btn(to, l, s, ic, main ? '' : 'nav-sec'))}
-          {moreItems.length > 0 && (
-            <button className="more-btn" onClick={() => setMore(!more)} aria-expanded={more}><Icon name="settings" /><span className="short">More</span></button>
-          )}
+          <button className="more-btn" onClick={() => setMore(!more)} aria-expanded={more} aria-current={moreItems.some((i) => isOn(i[0])) ? 'page' : undefined}>
+            <Icon name="dots" /><span className="short">More</span>
+            {moreItems.some((i) => badges[i[0]]) ? <span className="count dot-only" aria-hidden="true" /> : null}
+          </button>
         </nav>
         {more && (
-          <div className="more-sheet" role="menu">
-            {moreItems.map(([to, l, , ic]) => (
-              <button key={to} role="menuitem" onClick={() => nav(to)}><Icon name={ic} />{l}{badges[to] ? <span className="count">{badges[to]}</span> : null}</button>
-            ))}
-            <button role="menuitem" onClick={logout}><Icon name="out" />Sign out</button>
-          </div>
+          <>
+            <button type="button" className="more-backdrop" aria-label="Close menu" onClick={() => setMore(false)} />
+            <div className="more-sheet" role="menu">
+              <div className="more-who"><span className="avatar">{initials(user.name)}</span><span><b>{user.name}</b><small>{subFor(user)}</small></span></div>
+              {moreItems.map(([to, l, , ic]) => (
+                <button key={to} role="menuitem" onClick={() => nav(to)} aria-current={isOn(to) ? 'page' : undefined}><Icon name={ic} />{l}{badges[to] ? <span className="count">{badges[to]}</span> : null}</button>
+              ))}
+              <ThemeSwitch />
+              <button role="menuitem" className="more-out" onClick={logout}><Icon name="out" />Sign out</button>
+            </div>
+          </>
         )}
         <div className="rail-user">
           <span className="avatar">{initials(user.name)}</span>
@@ -146,9 +151,7 @@ export default function Shell() {
             <button className="icon-btn" data-bell onClick={bell} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>
               <Icon name="bell" />{unread ? <span className="dot">{unread}</span> : null}
             </button>
-            <ThemeButton />
-            {topSettings && <button className="icon-btn m-only" onClick={() => nav('/settings')} aria-label="Settings"><Icon name="settings" /></button>}
-            <button className="icon-btn m-only" onClick={logout} aria-label="Sign out"><Icon name="out" /></button>
+            <span className="d-only"><ThemeButton /></span>
             {open && (
               <div className="notif" role="region" aria-label="Notifications" ref={panel}>
                 <h2><Icon name="bell" size={16} />Notifications</h2>

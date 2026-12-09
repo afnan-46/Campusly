@@ -324,3 +324,33 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
   .msg-form textarea{font-size:16px}
 }
 @media (max-width:360px){.top-actions{gap:3px}.top-actions .icon-btn{width:38px;height:38px}.pub-cta .icon-btn{width:38px;height:38px}}
+
+/* Phone layout v2: four tabs plus More; account, dark mode and sign out live in More */
+.d-only{display:contents}
+.more-backdrop{display:none}
+.theme-switch{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;border:0;background:none;border-radius:10px;font:inherit;font-weight:500;color:var(--ink);text-align:left;cursor:pointer}
+.theme-switch:hover{background:var(--soft)}
+.theme-switch .sw{margin-left:auto;width:42px;height:24px;border-radius:999px;background:var(--line-2);position:relative;flex:none;transition:background .15s}
+.theme-switch .sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.theme-switch .sw.on{background:var(--accent)}
+.theme-switch .sw.on i{left:21px}
+@media (max-width:820px){
+  .d-only{display:none}
+  .nav button{font-size:.72rem;padding:8px 2px 6px;gap:4px}
+  .nav button svg,.more-btn svg{width:22px;height:22px}
+  .more-btn{font-size:.72rem!important;padding:8px 2px 6px!important}
+  .more-btn[aria-current="page"]{color:var(--accent-ink)}
+  .more-btn .dot-only{position:absolute;top:4px;left:calc(50% + 8px);width:9px;height:9px;min-width:0;padding:0;border-radius:50%;background:var(--accent)}
+  .rail .more-backdrop{display:block;position:fixed;inset:0;border:0;background:rgba(0,0,0,.32);z-index:34;padding:0}
+  .rail .more-sheet{left:0;right:0;bottom:0;border-radius:18px 18px 0 0;padding:10px 10px calc(78px + env(safe-area-inset-bottom,0px));max-height:80dvh;overflow-y:auto}
+  .more-sheet button,.theme-switch{min-height:50px;font-size:1rem}
+  .more-who{display:flex;align-items:center;gap:12px;padding:8px 14px 12px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .more-who b{display:block;color:var(--ink)}
+  .more-who small{display:block;color:var(--muted);font-size:.8125rem}
+  .more-sheet .more-out{color:var(--accent-ink)}
+  .topbar h1{font-size:1.3rem}
+  .top-actions .icon-btn{width:42px;height:42px}
+  .btn{min-height:44px}
+  .btn.sm{min-height:38px}
+  input,select,textarea{font-size:16px!important}
+}

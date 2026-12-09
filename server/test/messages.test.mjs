@@ -89,8 +89,7 @@ test('allowed pairs can message each other', async () => {
 
 test('forbidden pairs get a clear error, and nothing is stored', async () => {
   for (const [from, to, status, words] of [
-    ['nusrat', 'arif', 403, /your own advisor and course instructors/],
-    ['mim', 'tanvir', 403, /your own advisor and course instructors/], // not their teacher
+    ['mim', 'tanvir', 403, /your own advisor/], // not their teacher
     ['nusrat', 'admin', 403, /your own advisor/], ['nusrat', 'staff', 403, /your own advisor/],
     ['tanvir', 'mim', 403, /your own students/], ['mahfuz', 'farhana', 403, /your own students/], ['mahfuz', 'admin', 403, /your own students/],
     ['admin', 'admin', 403, /cannot message/], ['admin', 'pending', 403, /cannot message/],
@@ -119,7 +118,10 @@ test('students and teachers can answer an office or admin that wrote first', asy
 
 test('the contact list holds exactly the people you may write to', async () => {
   const names = async (u) => (await call(u, 'GET', '/messages/contacts')).data.contacts.map((c) => c.id).sort();
-  assert.deepEqual(await names(p.mim), [p.mahfuz.id, p.farhana.id].sort());
+  // Teachers, plus classmates for an emergency message (students of the same department or course).
+  const classmates = store.db.users.filter((u) => u.institutionId === ewu.id && u.role === 'student' && u.status === 'active' && u.id !== p.mim.id
+    && (u.dept === p.mim.dept || (u.courses || []).some((c) => (p.mim.courses || []).includes(c)))).map((u) => u.id);
+  assert.deepEqual(await names(p.mim), [p.mahfuz.id, p.farhana.id, ...classmates].sort());
   assert.ok(!(await names(p.tanvir)).includes(p.mim.id));
   const all = store.db.users.filter((u) => u.institutionId === ewu.id && u.id !== p.admin.id && u.status === 'active').map((u) => u.id).sort();
   assert.deepEqual(await names(p.admin), all);

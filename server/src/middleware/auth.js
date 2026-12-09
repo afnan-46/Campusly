@@ -30,6 +30,7 @@ function requireAuth(req, res, next) {
   if (!session) return next(new HttpError(401, 'Your session has ended. Please sign in again.'));
   const user = store.userById(payload.sub);
   if (!user) return next(new HttpError(401, 'This account no longer exists.'));
+  if (user.status === 'blocked') return next(new HttpError(401, 'Your account is blocked. Please contact your admin.'));
   if (user.status && user.status !== 'active') return next(new HttpError(401, 'Your account is not active yet.'));
   if (user.mustChangePassword && !BEFORE_PASSWORD_CHANGE.some((p) => req.originalUrl.startsWith(p))) {
     return next(new HttpError(403, 'Please choose your own password first.'));

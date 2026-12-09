@@ -354,3 +354,13 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
   .btn.sm{min-height:38px}
   input,select,textarea{font-size:16px!important}
 }
+
+/* Message rules */
+.msg-flag{display:inline-block;margin-bottom:3px;font-size:.72rem;font-weight:600;color:var(--warn)}
+.msg-report{margin-left:8px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.72rem;text-decoration:underline;cursor:pointer}
+.msg-report:hover{color:var(--accent-ink)}
+.msg-reported{color:var(--muted)}
+.msg-note{margin:0 0 8px;padding:8px 12px;border-radius:10px;background:var(--butter);color:var(--butter-ink);font-size:.85rem}
+.msg-rules{margin:6px 0 0;color:var(--muted);font-size:.75rem}
+.tag.bad{background:var(--rose);color:var(--rose-ink);font-weight:600;margin-left:6px}
+.blocked-why{display:block;color:var(--bad);font-size:.8rem;margin-top:2px}

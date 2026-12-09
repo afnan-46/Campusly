@@ -78,6 +78,7 @@ router.get('/appointments', (req, res) => {
 
 function personOut(req, u) {
   const out = { ...toPublic(u), createdAt: u.createdAt, isDemo: !!u.isDemo };
+  if (u.status === 'blocked') Object.assign(out, { blocked: true, blockedAt: u.blockedAt || null, blockedReason: u.blockedReason || '' });
   if (u.role === 'student') {
     const adv = u.advisorId ? instUser(req, u.advisorId) : null;
     out.advisorName = adv ? adv.name : null;
@@ -426,6 +427,18 @@ router.get('/sms-log', (req, res) => {
       status: s.status, provider: s.provider, createdAt: s.createdAt,
     })),
   });
+});
+
+// POST /api/admin/people/:id/unblock  Lets a person who was blocked by the message rules sign in again.
+router.post('/people/:id/unblock', (req, res) => {
+  const u = instUser(req, req.params.id);
+  if (!u || u.status !== 'blocked') throw new HttpError(404, 'This account is not blocked.');
+  u.status = 'active';
+  u.unblockedAt = store.now();
+  delete u.blockedReason;
+  notify(u.id, 'Your account was unblocked. Please follow the message rules: no links or offensive words.', '/messages');
+  store.save();
+  res.json({ person: personOut(req, u) });
 });
 
 // ---------- Sign-up approvals ----------

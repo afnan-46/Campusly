@@ -5,6 +5,8 @@ const { requireAuth } = require('../middleware/auth');
 const { notify } = require('../utils/notify');
 const { HttpError } = require('../utils/http');
 const { instUser, instUsers, termsOf } = require('../utils/scope');
+const { checkMessage } = require('../utils/moderation');
+const sessions = require('../utils/sessions');
 
 const router = express.Router();
 router.use(requireAuth, (req, res, next) => next(req.inst ? undefined : new HttpError(403, 'Messages are for institution accounts.')));
@@ -13,6 +15,14 @@ const MAX_CHARS = 1000;
 const THREAD_MAX = 200; // the newest messages of one thread
 const isOffice = (u) => u.role === 'staff' || u.role === 'admin';
 const isActive = (u) => (u.status || 'active') === 'active';
+const RATE_WINDOW_MS = 10 * 60 * 1000; // at most RATE_MAX messages per person in 10 minutes
+const RATE_MAX = 30;
+
+// Students may write to another student only in an emergency: one message a month, to someone in
+// their own class/department or course. Campusly is for study matters, not chatting.
+const classmates = (a, b) => (a.dept && a.dept === b.dept) || (a.courses || []).some((c) => (b.courses || []).includes(c));
+const monthStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).toISOString(); };
+const studentNoteUsed = (u) => store.db.messages.some((m) => m.fromId === u.id && m.toStudent && m.createdAt >= monthStart());
 
 // A student's teachers are their advisor and the teachers of their courses.
 const teaches = (teacher, student) => student.advisorId === teacher.id || store.db.courses.some(
@@ -26,13 +36,14 @@ function canMessage(from, to) {
   if (from.id === to.id || from.institutionId !== to.institutionId || !isActive(to)) return false;
   if (isOffice(from)) return true;
   if (isOffice(to)) return wroteFirst(to, from);
+  if (from.role === 'student' && to.role === 'student') return classmates(from, to);
   if (from.role === 'student') return to.role === 'faculty' && teaches(to, from);
   if (from.role === 'faculty') return to.role === 'student' && teaches(from, to);
   return false;
 }
 function whyNot(req) {
   const t = termsOf(req.inst);
-  if (req.user.role === 'student') return `You can only message your own ${t.advisor.toLowerCase()} and ${t.instructor.toLowerCase()}s.`;
+  if (req.user.role === 'student') return `You can only message your own ${t.advisor.toLowerCase()}, ${t.instructor.toLowerCase()}s, and classmates (emergency only).`;
   if (req.user.role === 'faculty') return 'You can only message your own students.';
   return 'You cannot message this person.';
 }
@@ -42,7 +53,7 @@ function personOut(u) {
   const sub = { student: `${u.sid}, ${u.dept}`, faculty: u.title, staff: u.office, admin: u.title || 'Administrator' }[u.role];
   return { id: u.id, name: u.name, role: u.role, sub: sub || '' };
 }
-const messageOut = (m) => ({ id: m.id, fromId: m.fromId, toId: m.toId, text: m.text, createdAt: m.createdAt, readAt: m.readAt, clientId: m.clientId });
+const messageOut = (m) => ({ id: m.id, fromId: m.fromId, toId: m.toId, text: m.text, createdAt: m.createdAt, readAt: m.readAt, clientId: m.clientId, reported: !!m.reportedAt, emergency: !!m.toStudent });
 const linkTo = (userId) => `/messages?with=${userId}`;
 const mine = (req) => store.db.messages.filter((m) => m.institutionId === req.inst.id && (m.fromId === req.user.id || m.toId === req.user.id));
 const otherId = (req, m) => (m.fromId === req.user.id ? m.toId : m.fromId);
@@ -86,10 +97,14 @@ router.get('/:userId', (req, res) => {
   const all = mine(req).filter((m) => otherId(req, m) === userId).sort(byTime);
   // An old thread stays readable after the other account was removed or the teacher changed.
   if (!all.length && !(person && canMessage(req.user, person))) throw new HttpError(person ? 403 : 404, person ? whyNot(req) : 'Person not found.');
-  const canSend = !!person && canMessage(req.user, person);
+  const studentToStudent = !!person && req.user.role === 'student' && person.role === 'student';
+  const usedMonth = studentToStudent && studentNoteUsed(req.user);
+  const canSend = !!person && canMessage(req.user, person) && !usedMonth;
   const from = after ? new Date(after).toISOString() : '';
   res.json({
-    person: { ...personOut(person), id: userId }, canSend, reason: canSend ? '' : whyNot(req),
+    person: { ...personOut(person), id: userId }, canSend,
+    reason: canSend ? '' : usedMonth ? 'You already sent your one emergency message to a student this month. Talk in person, or ask your teacher.' : whyNot(req),
+    note: studentToStudent && canSend ? 'Emergency only: you can send one message a month to another student.' : '',
     messages: all.filter((m) => m.createdAt > from).slice(-THREAD_MAX).map(messageOut),
   });
 });
@@ -108,9 +123,33 @@ router.post('/', (req, res) => {
   const to = instUser(req, b.to);
   if (!to) throw new HttpError(404, 'Person not found.');
   if (!canMessage(req.user, to)) throw new HttpError(403, whyNot(req));
+  const toStudent = req.user.role === 'student' && to.role === 'student';
+  if (toStudent && studentNoteUsed(req.user)) throw new HttpError(429, 'You already sent your one emergency message to a student this month.');
+  const recent = store.db.messages.filter((m) => m.fromId === req.user.id && Date.now() - new Date(m.createdAt).getTime() < RATE_WINDOW_MS).length;
+  if (recent >= RATE_MAX) throw new HttpError(429, 'You are sending messages too fast. Please wait a few minutes.');
+
+  // Links and offensive words are never delivered. A student who sends one is blocked until an admin reviews it.
+  const bad = checkMessage(text);
+  if (bad) {
+    const what = bad.kind === 'link' ? 'a link' : 'an offensive word';
+    const admins = instUsers(req).filter((u) => u.role === 'admin' && u.id !== req.user.id);
+    if (req.user.role === 'student') {
+      req.user.status = 'blocked';
+      req.user.blockedAt = store.now();
+      req.user.blockedReason = `Sent ${what} in a message: "${text.slice(0, 200)}"`;
+      sessions.revokeAll(req.user.id);
+      admins.forEach((a) => notify(a.id, `${req.user.name} (${req.user.sid || req.user.email}) was blocked for sending ${what} in a message. Review it in People.`, '/people?role=student'));
+      store.save();
+      throw new HttpError(403, `Message not sent: Campusly does not allow ${bad.kind === 'link' ? 'links' : 'offensive words'}. Your account has been blocked. Please contact your institution's admin.`);
+    }
+    admins.forEach((a) => notify(a.id, `A message from ${req.user.name} was stopped because it had ${what}.`, '/people'));
+    store.save();
+    throw new HttpError(400, `Message not sent: Campusly does not allow ${bad.kind === 'link' ? 'links' : 'offensive words'} in messages.`);
+  }
 
   const m = {
     id: store.newId(), institutionId: req.inst.id, fromId: req.user.id, toId: to.id, text, createdAt: nextTime(), readAt: null, clientId,
+    ...(toStudent ? { toStudent: true } : {}),
   };
   store.db.messages.push(m);
   // One notification (and one SMS) per sender until it is read, however many messages follow.
@@ -120,6 +159,20 @@ router.post('/', (req, res) => {
   }
   store.save();
   res.status(201).json({ message: messageOut(m) });
+});
+
+// POST /api/messages/:messageId/report  Tell the institution's admins about a message you received.
+router.post('/:messageId/report', (req, res) => {
+  const m = store.db.messages.find((x) => x.id === req.params.messageId && x.institutionId === req.inst.id && x.toId === req.user.id);
+  if (!m) throw new HttpError(404, 'Message not found.');
+  if (!m.reportedAt) {
+    m.reportedAt = store.now();
+    const from = instUser(req, m.fromId);
+    instUsers(req).filter((u) => u.role === 'admin' && u.id !== m.fromId).forEach((a) => notify(a.id,
+      `${req.user.name} reported a message from ${from ? from.name : 'a removed account'}: "${m.text.slice(0, 120)}"`, '/people'));
+    store.save();
+  }
+  res.json({ message: 'Reported. Your admin will look at it.' });
 });
 
 // POST /api/messages/:userId/read  Marks what this person sent you as read.

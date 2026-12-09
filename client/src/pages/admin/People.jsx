@@ -161,6 +161,10 @@ export default function People() {
       state.reload();
     } catch (e) { toast(e.message); } finally { setBusyId(''); }
   }
+  async function unblock(p) {
+    setBusyId(p.id);
+    try { await api(`/admin/people/${p.id}/unblock`, { method: 'POST', body: {} }); toast(`${p.name} can sign in again.`); state.reload(); } catch (e) { toast(e.message); } finally { setBusyId(''); }
+  }
   async function approveAll() {
     try { const d = await api('/admin/pending/approve-all', { method: 'POST', body: {} }); toast(`${d.approved} approved${d.left ? `, ${d.left} left (plan limit reached)` : ''}.`); state.reload(); } catch (e) { toast(e.message); }
   }
@@ -229,11 +233,13 @@ export default function People() {
                 <div className="person" key={p.id} style={{ '--i': i }}>
                   <span className="avatar">{initials(p.name)}</span>
                   <div className="pr-main">
-                    <b>{p.name}{p.id === user.id && <span className="tag soft">You</span>}</b>
+                    <b>{p.name}{p.id === user.id && <span className="tag soft">You</span>}{p.blocked && <span className="tag bad">Blocked</span>}</b>
                     <small>{sub(p)}</small>
+                    {p.blocked && <small className="blocked-why">{p.blockedReason || 'Blocked by the message rules.'}</small>}
                     <div className="pr-tags">{extras(p)}</div>
                   </div>
                   <div className="pr-acts">
+                    {p.blocked && <button className="btn sm" disabled={busyId === p.id} onClick={() => unblock(p)}>Unblock</button>}
                     <button className="btn sm ghost" onClick={() => setModal({ kind: 'edit', p })}><Icon name="edit" size={15} />Edit</button>
                     <button className="btn sm ghost" onClick={() => setModal({ kind: 'pw', p })} aria-label={`New password for ${p.name}`}><Icon name="key" size={15} /><span className="hide-s">Password</span></button>
                     {p.id !== user.id && <button className="btn sm danger" onClick={() => setModal({ kind: 'rm', p })} aria-label={`Remove ${p.name}`}><Icon name="trash" size={15} /></button>}

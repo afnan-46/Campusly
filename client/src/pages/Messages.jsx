@@ -21,6 +21,10 @@ function usePoll(fn, again) {
 }
 
 // crypto.randomUUID does not exist on plain http pages (campus-server mode), getRandomValues does.
+// Links are refused by the server and get a student blocked, so catch them here before sending.
+const LINK_RE = /(https?:\/\/|www\.|\b(bit\.ly|t\.me|wa\.me)\b)|(^|[^@\w.])([a-z0-9-]{2,}\.)+(com|net|org|info|xyz|io|me|co|ly|gg|tv|link|site|online|top|app|dev|in|bd)(\/|\b)/i;
+const hasLink = (t) => LINK_RE.test(t.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, ' '));
+
 const newClientId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 function NewMessage({ onPick, onClose }) {
@@ -97,6 +101,7 @@ function Thread({ id, onBack, onChange }) {
     e.preventDefault();
     const t = text.trim();
     if (!t || busy) return;
+    if (hasLink(t)) { setErr('Links are not allowed in Campusly messages. Remove the link and send again.'); return; }
     if (!clientId.current) clientId.current = newClientId(); // kept for a retry, so it is never delivered twice
     const body = { to: id, text: t, clientId: clientId.current };
     setBusy(true);
@@ -105,7 +110,9 @@ function Thread({ id, onBack, onChange }) {
       const d = await api('/messages', { method: 'POST', body });
       merge([d.message]);
       onChange();
+      if (d.message.emergency) load(); // the monthly emergency message is used up
     } catch (ex) {
+      if (ex.status === 401 || (ex.status === 403 && /blocked/i.test(ex.message))) { setErr(ex.message); setTimeout(() => window.location.assign('/login'), 4000); return; }
       if (ex.status !== 0) { setErr(ex.message); return; }
       outbox.add({ owner: user.id, path: '/messages', body });
       setQueued(outbox.count());
@@ -113,6 +120,13 @@ function Thread({ id, onBack, onChange }) {
     clientId.current = '';
     setText('');
     requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+  async function report(m) {
+    try {
+      await api(`/messages/${m.id}/report`, { method: 'POST', body: {} });
+      all.current = all.current.map((x) => (x.id === m.id ? { ...x, reported: true } : x));
+      setList(all.current);
+    } catch (ex) { setErr(ex.message); }
   }
   function onKey(e) {
     // Enter sends on computers. On phones it makes a new line, and the button sends.
@@ -129,7 +143,13 @@ function Thread({ id, onBack, onChange }) {
       <div className="msg-body" role="log" aria-live="polite">
         {!list.length && !waiting.length && <p className="muted msg-none">No messages yet. Say hello.</p>}
         {list.map((m) => (
-          <div key={m.id} className={`msg${m.fromId === user.id ? ' mine' : ''}`}><p>{m.text}</p><time>{fmtStamp(m.createdAt)}</time></div>
+          <div key={m.id} className={`msg${m.fromId === user.id ? ' mine' : ''}`}>
+            {m.emergency && <span className="msg-flag">Emergency message</span>}
+            <p>{m.text}</p>
+            <time>{fmtStamp(m.createdAt)}
+              {m.fromId !== user.id && (m.reported ? <span className="msg-reported"> · Reported</span> : <button type="button" className="msg-report" onClick={() => report(m)}>Report</button>)}
+            </time>
+          </div>
         ))}
         {waiting.map((i) => (
           <div key={i.body.clientId} className="msg mine"><p>{i.body.text}</p><time>Waiting for connection</time></div>
@@ -137,12 +157,14 @@ function Thread({ id, onBack, onChange }) {
       </div>
       {info.canSend ? (
         <form className="msg-form" onSubmit={send}>
+          {info.note && <p className="msg-note">{info.note}</p>}
           {err && <p className="err" role="alert">{err}</p>}
           <div>
             <textarea rows={1} maxLength={1000} value={text} placeholder="Write a message" aria-label="Write a message" onKeyDown={onKey}
               onChange={(e) => { setText(e.target.value); clientId.current = ''; }} />
             <button className="btn" type="submit" disabled={busy || !text.trim()} aria-label="Send"><Icon name="send" size={18} /></button>
           </div>
+          <p className="msg-rules">For study and campus matters only. Links and offensive words are not allowed; a student who sends them is blocked.</p>
         </form>
       ) : <p className="hint msg-form">{info.reason}</p>}
     </section>

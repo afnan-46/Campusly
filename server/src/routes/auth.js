@@ -66,6 +66,7 @@ router.post('/login', authLimiter, ah(async (req, res) => {
   }
   throttle.clear(inst.id, id);
   if (user.status === 'pending') throw new HttpError(403, `Your account is waiting for approval by ${inst.name}'s admin. You can sign in once it is approved.`);
+  if (user.status === 'blocked') throw new HttpError(403, `Your account is blocked because a message broke the rules (links or offensive words are not allowed). Please contact ${inst.name}'s admin.`);
   if (user.status === 'rejected') throw new HttpError(403, `${inst.name}'s admin did not approve this account. Please contact your institution.`);
   if (role && user.role !== role) {
     throw new HttpError(400, `This is ${user.role === 'admin' ? 'an' : 'a'} ${roleLabel(user.role, t).toLowerCase()} account.`);

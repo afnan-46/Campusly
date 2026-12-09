@@ -80,6 +80,18 @@ On the first start the server prints a random owner password once in its log (or
 `COMPANY_PASSWORD` in `server/.env` before the first start). Sign in at **Campusly staff login** and change it
 in **My account**.
 
+### Message rules
+
+Campusly messages are for study and campus matters, not social media.
+
+* **No links and no offensive words** (English, Bangla and Banglish). Such a message is never delivered.
+  A **student** who sends one is **blocked** and signed out, and the admins are told. The admin sees
+  "Blocked" and the reason in **People** and can **Unblock**. Teachers and staff are stopped, not blocked.
+* **Students** can message their advisor and course teachers. To another **student** in the same
+  department/class or course they can send **one emergency message a month**.
+* Anyone can **Report** a message they received; the admins get it with the text.
+* At most 30 messages in 10 minutes per person.
+
 ### Forgot password
 
 There is no email service, so **Forgot password?** on the sign-in page asks the person who can help:

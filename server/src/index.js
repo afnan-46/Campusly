@@ -92,7 +92,12 @@ function startupChecks() {
 }
 
 async function start() {
-  const uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/campusly';
+  let uri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/campusly';
+  // MONGO_PASSWORD (optional) replaces the password inside MONGO_URI, so changing it never means editing the link by hand.
+  const dbPassword = String(process.env.MONGO_PASSWORD || '').trim();
+  if (dbPassword) {
+    uri = uri.replace(/^(mongodb(?:\+srv)?:\/\/[^:\/@]+)(?::.*)?@(?=[^@]*$)/, (m, head) => `${head}:${encodeURIComponent(dbPassword)}@`);
+  }
   try {
     await store.load(uri);
   } catch (e) {

@@ -9,6 +9,8 @@ services:
     envVars:
       - key: MONGO_URI
         sync: false            # paste your Atlas connection string in the Render dashboard
+      - key: MONGO_PASSWORD
+        sync: false
       - key: JWT_SECRET
         generateValue: true    # Render creates a long random secret
       - key: APP_TZ

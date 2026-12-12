@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import SignLayout from './SignLayout';
 import Icon from '../../components/Icon';
@@ -21,9 +21,6 @@ export default function Login() {
   const [who, setWho] = useState(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [demo, setDemo] = useState(null);
-
-  useEffect(() => { api('/auth/demo-accounts').then(setDemo).catch(() => {}); }, []);
 
   async function lookup(ident, keepPw) {
     setBusy(true); setErr('');
@@ -116,27 +113,8 @@ export default function Login() {
         <ResetStep institutionId={who.institution.id} identifier={id.trim()} first={!!who.setup} onDone={handle} onBack={() => setStep(who.setup ? 'id' : 'pw')} />
       )}
 
-      {demo && demo.enabled && demo.groups && step === 'id' && (
-        <details className="demo-box">
-          <summary>Try a demo account</summary>
-          {demo.groups.map((g) => (
-            <div className="demo-group" key={g.institution.id}>
-              <h4>{g.institution.name}</h4>
-              {g.accounts.map((a) => (
-                <button type="button" className="demo-line" key={a.id} onClick={() => { setId(a.identifier); setPw(a.password); lookup(a.identifier, true); }}>
-                  <b>{a.roleLabel}: {a.name}</b><span>{a.identifier}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-          <p className="hint mt-s">Demo password for each is filled in for you.</p>
-        </details>
-      )}
-
       {step === 'id' && <div className="sign-links">
         <span>Got a class code from your teacher? <Link to="/join">Join your class</Link></span>
-        <span>Own a school, college or university? <Link to="/apply">Apply for Campusly</Link></span>
-        <span>Campusly team? <Link to="/company/login">Staff sign in</Link></span>
       </div>}
     </SignLayout>
   );

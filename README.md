@@ -72,7 +72,7 @@ The first start fills an empty database with demo data. The same accounts work o
 Admins and the Campusly team are signed out after 2 hours without use; others after 24 hours.
 Every office in the three demo institutions has its own staff account (password `staff123`), for example
 `discipline@sunrise.edu.bd`, `computerlab@sunrise.edu.bd`, `headoffice@sunrise.edu.bd`, `sciencelab@greenfield.edu.bd`
-and `studentservices@ewubd.edu`. **Try a demo account** on the sign-in page lists them all. Each office has reports in
+and `studentservices@ewubd.edu`. The sign-in page no longer lists demo accounts; the full list is in the private demo-accounts notebook. Each office has reports in
 every state (new, acknowledged, in progress, resolved), and there are sample message threads. Missing demo content is
 added at server start while `DEMO_MODE` is on; real institutions are never touched.
 Each browser window has its own sign-in: a new window starts signed out, and two windows can use two different accounts.

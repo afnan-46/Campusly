@@ -276,6 +276,9 @@ async function ensureResultsDemo(pw) {
       const s = find(ewu, sid);
       if (s) db.grades.push({ id: store.newId(), institutionId: ewu.id, studentId: s.id, semester: 'Fall 2026', course: 'CSE302', title: 'Database Systems', credits: 3, grade, point: scale[grade], status: 'draft', updatedAt: ago(20) });
     });
+    // A teacher's message hold, for the Student Welfare office to see.
+    const sabbir = find(ewu, '2024-2-60-044');
+    if (sabbir && adv) sabbir.messageHolds = [{ teacherId: adv.id, reason: 'Sent the same assignment question nine times in one evening after it was answered in class.', createdAt: ago(30) }];
     notice(ewu, 'admin@ewubd.edu', 'Fall 2026 final exams start on 20 December', 'The final exam routine is on the notice board outside the registrar office. Bring your ID card to every exam.', { kind: 'all' }, 30, true);
     notice(ewu, 'mahfuz.rahman@ewubd.edu', 'CSE347 project demo moved', 'Group project demos move to Thursday, 10:30 in Room 431. Bring your report printed.', { kind: 'course', code: 'CSE347' }, 8);
     notice(ewu, 'studentservices@ewubd.edu', 'Lost and found', 'A blue water bottle and a calculator were found in the library. Collect them from Student Services.', { kind: 'all' }, 50);
@@ -321,6 +324,19 @@ async function ensureResultsDemo(pw) {
     gmc.features = { results: true, notices: true, waitlist: true, ...(gmc.features || {}) };
     gmc.duties = { accounts: "Principal's Office", holds: 'Discipline Committee', results: "Principal's Office", ...(gmc.duties || {}) };
     Object.keys(gmc.duties).forEach((k) => { if (gmc.duties[k] && !gmc.offices.includes(gmc.duties[k])) gmc.duties[k] = null; });
+    const gmcExam = (name, group, subjects, total, passMark, d, marks, status) => {
+      const e = { id: store.newId(), institutionId: gmc.id, name, group, date: day(d), total, passMark, subjects, status,
+        submitted: Object.fromEntries(subjects.map((c) => [c, { by: 'Demo', at: ago(d * 24) }])), createdAt: ago(d * 24 + 100), publishedAt: status === 'published' ? ago(d * 24 - 48) : null };
+      db.exams.push(e);
+      added += 1;
+      Object.entries(marks).forEach(([sid, list]) => {
+        const st = find(gmc, sid);
+        if (st) list.forEach((m, i) => { if (m != null) db.marks.push({ id: store.newId(), institutionId: gmc.id, examId: e.id, course: subjects[i], studentId: st.id, marks: m, absent: false, remarks: '', updatedAt: ago(d * 24) }); });
+      });
+    };
+    gmcExam('1st Term', 'Science', ['PHY-1', 'ENG-1', 'ICT'], 100, 33, 50, { 'GMC-24-0112': [74, 68, 85] }, 'published');
+    gmcExam('Test Exam', 'Science', ['PHY-1', 'ENG-1', 'ICT'], 100, 33, 8, { 'GMC-24-0112': [null, 71, null] }, 'draft');
+    gmcExam('1st Term', 'Business Studies', ['ENG-1', 'ICT'], 100, 33, 50, { 'GMC-24-0157': [77, 81] }, 'published');
     notice(gmc, 'admin@greenfield.edu.bd', 'Test exam form fill-up', 'HSC test exam form fill-up runs until the 20th. Pay the fee at the accounts desk.', { kind: 'all' }, 26, true);
   }
   return added;

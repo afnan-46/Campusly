@@ -79,9 +79,9 @@ function Transcript({ d }) {
           <div className="progress mt-s" aria-label={`${d.degree.percent}% of ${d.degree.totalCredits} credits`}><span style={{ width: `${d.degree.percent}%` }} /></div>
           <p className="hint mt-xs">{d.creditsDone} of {d.degree.totalCredits} credits ({d.degree.percent}%).</p>
           {d.degree.required.length > 0 && (
-            <ul className="checklist mt-s">{d.degree.required.map((r) => (
-              <li key={r.code} className={r.done ? 'done' : ''}><Icon name={r.done ? 'check' : 'clock'} size={15} />{r.code}<small>{r.done ? 'Done' : 'Still to do'}</small></li>
-            ))}</ul>
+            <><p className="hint mt-s">Required courses (ticked when passed):</p><ul className="checklist mt-xs">{d.degree.required.map((r) => (
+              <li key={r.code} className={r.done ? 'done' : ''} aria-label={`${r.code}: ${r.done ? 'done' : 'still to do'}`}><Icon name={r.done ? 'check' : 'clock'} size={15} />{r.code}</li>
+            ))}</ul></>
           )}
         </section>
       )}
@@ -236,6 +236,12 @@ function NewExam({ setup, onClose, onSaved }) {
   );
 }
 
+// Published exams keep their subjects folded away, so the page stays short.
+function SubjectList({ published, children }) {
+  const list = <ul className="subject-list mt-s">{children}</ul>;
+  return published ? <details className="mt-xs"><summary className="link small">Subjects and corrections</summary>{list}</details> : list;
+}
+
 function Exams({ setup }) {
   const state = useApi('/results/exams');
   const [sheet, setSheet] = useState(null);
@@ -256,14 +262,14 @@ function Exams({ setup }) {
               {d.exams.map((e) => (
                 <section className="card card-pad" key={e.id}>
                   <div className="row-between"><span><b>{e.name}</b> <span className="muted">· {e.group}</span></span><Pill status={e.status === 'published' ? 'Resolved' : 'Pending'} label={e.status === 'published' ? 'Published' : 'Draft'} /></div>
-                  <ul className="subject-list mt-s">
+                  <SubjectList published={e.status === 'published'}>
                     {e.subjects.filter((s) => setup.canPublish || s.mine).map((s) => (
                       <li key={s.code}>
                         <span><b>{s.code}</b><small>{s.teacher || 'No teacher'} · {s.entered}/{s.students} entered{s.submitted ? ' · sent' : ''}</small></span>
                         {(s.mine || setup.canPublish) && <button className="btn sm ghost" onClick={() => setSheet({ e, code: s.code })}>{e.status === 'published' ? 'View or correct' : 'Enter marks'}</button>}
                       </li>
                     ))}
-                  </ul>
+                  </SubjectList>
                   {setup.canPublish && e.status !== 'published' && (
                     <div className="inline mt-s">
                       <button className="btn sm" disabled={busy} onClick={() => publish(e)}>Publish to {e.group}</button>
@@ -436,6 +442,20 @@ function ResultsSettings({ setup, onClose, onSaved }) {
   );
 }
 
+// This semester's sheets first; earlier semesters (often imported) are folded away.
+function SheetGroups({ sheets, current, children }) {
+  const now = sheets.filter((s) => s.semester === current || s.drafts > 0);
+  const earlier = sheets.filter((s) => !now.includes(s));
+  return (
+    <>
+      <ul className="subject-list mt">{now.map(children)}</ul>
+      {earlier.length > 0 && (
+        <details className="earlier"><summary>Earlier semesters ({earlier.length} courses)</summary><ul className="subject-list mt-s">{earlier.map(children)}</ul></details>
+      )}
+    </>
+  );
+}
+
 function Sheets({ setup }) {
   const state = useApi('/results/sheets');
   const [open, setOpen] = useState(null);
@@ -451,8 +471,7 @@ function Sheets({ setup }) {
             {setup.canPublish && <button className="btn ghost" onClick={() => setImporting(true)}><Icon name="upload" size={16} />Import from your system</button>}
           </div>
           {d.sheets.length ? (
-            <ul className="subject-list mt">
-              {d.sheets.map((s) => (
+            <SheetGroups sheets={d.sheets} current={d.semester}>{(s) => (
                 <li key={`${s.semester}-${s.course}`} className="card card-pad">
                   <span><b>{s.course}</b> <span className="muted">{s.title}</span><small>{s.semester} · {s.teacher || 'No teacher'} · {s.entered}/{s.students} entered{s.drafts ? ` · ${s.drafts} waiting to publish` : ''}{s.published ? ` · ${s.published} published` : ''}</small></span>
                   <span className="inline">
@@ -460,8 +479,7 @@ function Sheets({ setup }) {
                     {setup.canPublish && s.drafts > 0 && <button className="btn sm" disabled={busy} onClick={() => publish(s)}>Publish</button>}
                   </span>
                 </li>
-              ))}
-            </ul>
+              )}</SheetGroups>
           ) : <Empty text="No courses to grade yet." />}
           {open && <GradeSheet sheet={open} setup={setup} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); state.reload(); }} />}
           {importing && <ImportGrades onClose={() => setImporting(false)} onSaved={() => { setImporting(false); state.reload(); }} />}

@@ -22,7 +22,7 @@ function navFor(user, t) {
   if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && (role === 'admin' || duties.includes('results'))) extra.push(['/results', resultsLabel, resultsLabel, 'award']);
   if (f.notices && role !== 'student') extra.push(['/notices', 'Notice board', 'Notices', 'notice']);
-  if (duties.includes('accounts')) extra.push(['/accounts', 'Accounts', 'Accounts', 'key']);
+  if (duties.includes('accounts')) extra.push(['/accounts', 'Account support', 'Accounts', 'lock']);
   if (duties.includes('holds')) extra.push(['/holds', 'Message holds', 'Holds', 'pause']);
   // Settings stays last.
   const settings = base.filter((i) => i[0] === '/settings' || i[0] === '/account');

@@ -234,6 +234,19 @@ async function ensureResultsDemo(pw) {
       added += 1;
     }
     ewu.degree = { CSE: { totalCredits: 140, required: ['CSE302', 'CSE325', 'CSE347', 'CSE405'] } };
+    // Two people for account support to help: one blocked by the message rules, one with no email who asked for help.
+    const adv = find(ewu, 'mahfuz.rahman@ewubd.edu');
+    if (!find(ewu, '2024-2-60-044')) {
+      db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'student', status: 'blocked', isDemo: true, createdAt: ago(200), passwordHash: await pw('student'),
+        name: 'Sabbir Hossain', sid: '2024-2-60-044', email: '2024-2-60-044@std.ewubd.edu', dept: 'CSE', advisorId: adv ? adv.id : null, courses: ['CSE347'],
+        blockedAt: ago(5), blockedReason: 'Sent a link in a message: "sir notes here bit.ly/cse347-notes"' });
+      added += 1;
+    }
+    if (!find(ewu, '2024-3-60-019')) {
+      db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'student', status: 'active', isDemo: true, createdAt: ago(200), passwordHash: await pw('student'),
+        name: 'Farzana Yasmin', sid: '2024-3-60-019', email: '', dept: 'CSE', advisorId: adv ? adv.id : null, courses: ['CSE347'], helpAskedAt: ago(3) });
+      added += 1;
+    }
     const past = {
       '2023-1-60-145': [
         ['Fall 2025', [['CSE103', 'Structured Programming', 3, 'A'], ['MAT101', 'Differential and Integral Calculus', 3, 'A-'], ['ENG101', 'Basic English', 3, 'A+'], ['PHY109', 'Engineering Physics I', 3, 'B+']]],
@@ -267,6 +280,9 @@ async function ensureResultsDemo(pw) {
     notice(ewu, 'mahfuz.rahman@ewubd.edu', 'CSE347 project demo moved', 'Group project demos move to Thursday, 10:30 in Room 431. Bring your report printed.', { kind: 'course', code: 'CSE347' }, 8);
     notice(ewu, 'studentservices@ewubd.edu', 'Lost and found', 'A blue water bottle and a calculator were found in the library. Collect them from Student Services.', { kind: 'all' }, 50);
   }
+
+  // Demo emails count as confirmed, so Settings does not ask them to confirm a made-up address.
+  db.users.filter((u) => u.isDemo && u.email && !u.emailVerified).forEach((u) => { u.emailVerified = true; });
 
   // ---- Sunrise High School: exams for Class 8 ----
   const shs = demoInst('SHS');

@@ -69,7 +69,7 @@ export default function Settings() {
             <p className="hint mt-xs">Give each job to one office. Its staff get the page for it. If you choose "Admins", you do it yourself.</p>
             <div className="switch-list mt-s">
               {s.duties.map((d) => (
-                <div className="switch-row" key={d.key}>
+                <div className="switch-row job" key={d.key}>
                   <span><b>{d.label}</b><small>{d.help}</small></span>
                   <select aria-label={`Office for ${d.label}`} value={d.office || ''} disabled={busy}
                     onChange={(e) => save({ duties: { [d.key]: e.target.value || null } }, `${d.label}: ${e.target.value || 'Admins'}.`)}>

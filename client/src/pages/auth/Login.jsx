@@ -133,11 +133,11 @@ export default function Login() {
         </details>
       )}
 
-      <div className="sign-links">
+      {step === 'id' && <div className="sign-links">
         <span>Got a class code from your teacher? <Link to="/join">Join your class</Link></span>
         <span>Own a school, college or university? <Link to="/apply">Apply for Campusly</Link></span>
         <span>Campusly team? <Link to="/company/login">Staff sign in</Link></span>
-      </div>
+      </div>}
     </SignLayout>
   );
 }

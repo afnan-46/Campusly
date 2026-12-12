@@ -11,10 +11,10 @@ import { fmtStamp } from '../../lib/format';
 export function NoticeItem({ n, onDelete }) {
   return (
     <li className={`notice${n.pinned ? ' pinned' : ''}`}>
-      <div className="row-between"><b>{n.pinned && <Icon name="notice" size={14} />} {n.title}</b>
-        {onDelete && n.canDelete && <button type="button" className="link small" onClick={() => onDelete(n)}>Delete</button>}</div>
+      <b>{n.pinned && <Icon name="notice" size={14} />} {n.title}</b>
       <p>{n.body}</p>
-      <small className="muted">{n.authorName} ({n.authorRole}), to {n.audience}. {fmtStamp(n.createdAt)}</small>
+      <div className="notice-foot"><small className="muted">{n.authorName} ({n.authorRole}), to {n.audience}. {fmtStamp(n.createdAt)}</small>
+        {onDelete && n.canDelete && <button type="button" className="link small" onClick={() => onDelete(n)}>Delete</button>}</div>
     </li>
   );
 }

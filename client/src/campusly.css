@@ -424,6 +424,7 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
 .notice.pinned{border-color:var(--accent);background:var(--accent-soft)}
 .notice p{margin:6px 0;white-space:pre-wrap;color:var(--text)}
 .notice small{font-size:.78rem}
+.notice-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .quick-link{display:flex;align-items:center;gap:10px;width:100%;margin-top:14px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;text-align:left}
 .quick-link b{flex:1}
 .quick-link svg:first-child{color:var(--accent)}
@@ -459,7 +460,7 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
 .progress span{display:block;height:100%;background:var(--accent);border-radius:999px}
 .checklist{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .checklist li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-weight:600;font-size:.88rem}
-.checklist li small{margin-left:auto;font-weight:400;color:var(--muted)}
+.checklist li:not(.done){background:none;border:1px dashed var(--line-2);color:var(--muted)}
 .checklist li.done svg{color:var(--ok)}
 .sem-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;width:100%;padding:14px 16px;border:0;background:none;color:var(--ink);cursor:pointer;text-align:left}
 .sem-head span{color:var(--muted);font-size:.86rem}
@@ -481,10 +482,13 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
 .legal p,.legal li{line-height:1.6;color:var(--text)}
 
 @media (max-width:640px){
-  .switch-row{flex-wrap:wrap}
-  .switch-row select{max-width:none;width:100%}
+  .switch-row.job{flex-wrap:wrap}
+  .switch-row.job select{max-width:none;width:100%}
   .input-row{flex-direction:column}
   .trend{gap:8px}
   .tbl.sheet input[type=number]{width:70px}
   .detail-grid{grid-template-columns:100px minmax(0,1fr)}
 }
+
+.earlier{margin-top:16px}
+.earlier>summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8px 0}

@@ -90,13 +90,23 @@ export function ChangePassword() {
   const [pw2, setPw2] = useState('');
   const [run, busy, , msg] = useSave();
   const [local, setLocal] = useState('');
+  const [open, setOpen] = useState(false);
   async function submit(e) {
     e.preventDefault();
     setLocal('');
     if (pw.length < 8) { setLocal('Use at least 8 characters for the new password.'); return; }
     if (pw !== pw2) { setLocal('The new passwords do not match.'); return; }
     const ok = await run(() => api('/auth/password', { method: 'POST', body: { current: cur, password: pw } }), 'Password changed.');
-    if (ok) { setCur(''); setPw(''); setPw2(''); }
+    if (ok) { setCur(''); setPw(''); setPw2(''); setOpen(false); }
+  }
+  if (!open) {
+    return (
+      <section className="card card-pad">
+        <h2><Icon name="key" size={18} /> Password</h2>
+        <p className="hint mt-xs">Forgot it? Sign out and choose "First time or forgot password?" on the sign-in page.</p>
+        <button type="button" className="btn ghost mt" onClick={() => setOpen(true)}>Change password</button>
+      </section>
+    );
   }
   return (
     <form className="card card-pad" onSubmit={submit} noValidate>
@@ -107,7 +117,8 @@ export function ChangePassword() {
         <div className="field"><label htmlFor="cp-new2">Confirm new password</label><input id="cp-new2" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></div>
       </div>
       <FormAlert msg={local || msg} />
-      <button className="btn mt" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+      <div className="inline mt"><button className="btn" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Change password'}</button>
+        <button className="btn ghost" type="button" onClick={() => setOpen(false)}>Cancel</button></div>
     </form>
   );
 }

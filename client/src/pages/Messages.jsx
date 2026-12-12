@@ -190,7 +190,7 @@ function Thread({ id, onBack, onChange }) {
               onChange={(e) => { setText(e.target.value); clientId.current = ''; }} />
             <button className="btn" type="submit" disabled={busy || !text.trim()} aria-label="Send"><Icon name="send" size={18} /></button>
           </div>
-          <p className="msg-rules">For study and campus matters only. No links or offensive words: a student who sends them is blocked.{user.role === 'student' ? ' You can send 3 messages before a reply.' : ''}</p>
+          <p className="msg-rules">For study and campus matters only. No links or offensive words: a student who sends them is blocked.</p>
         </form>
       ) : <p className="hint msg-form">{info.reason}</p>}
     </section>

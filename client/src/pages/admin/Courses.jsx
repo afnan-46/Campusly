@@ -13,7 +13,7 @@ function CourseForm({ course, people, onClose, onSaved }) {
   const students = people.filter((p) => p.role === 'student');
   const groups = [...new Set(students.map((s) => s.dept))].sort();
   const [f, setF] = useState({
-    code: course?.code || '', title: course?.title || '', section: course?.section || '', facultyId: course?.facultyId || '', studentIds: course?.studentIds || [],
+    code: course?.code || '', title: course?.title || '', section: course?.section || '', credits: course?.credits || 3, facultyId: course?.facultyId || '', studentIds: course?.studentIds || [],
   });
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('all');
@@ -48,6 +48,7 @@ function CourseForm({ course, people, onClose, onSaved }) {
             {errs.code ? <FieldErr errs={errs} k="code" /> : <span className="hint">{editing ? 'The code cannot change.' : 'Short and unique.'}</span>}</div>
           <div className="field"><label htmlFor="c-title">Name</label><input id="c-title" type="text" value={f.title} onChange={set('title')} placeholder={t.inst === 'university' ? 'e.g. Database Systems' : 'e.g. Mathematics'} /><FieldErr errs={errs} k="title" /></div>
           <div className="field"><label htmlFor="c-sec">Section <span className="muted">(optional)</span></label><input id="c-sec" type="text" value={f.section} onChange={set('section')} placeholder={t.inst === 'school' ? 'e.g. Class 8 A' : 'e.g. 2'} /></div>
+          {t.inst === 'university' && <div className="field"><label htmlFor="c-cr">Credits</label><input id="c-cr" type="number" min="0.5" max="12" step="0.5" value={f.credits} onChange={set('credits')} /><FieldErr errs={errs} k="credits" /></div>}
         </div>
         <div className="field"><label htmlFor="c-t">Teacher</label>
           <select id="c-t" value={f.facultyId || ''} onChange={set('facultyId')}>

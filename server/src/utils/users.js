@@ -60,4 +60,8 @@ function toPublic(u) {
   return out;
 }
 
-module.exports = { featuresOf, hashPassword, checkPassword, checkMissingUser, passwordProblem, isAdmin, toPublic, instPublic, instAccess };
+// A demo account: made-up email, public practice data. Never the Campusly owner or team, whatever the flag says.
+const isDemoAccount = (u) => !!(u && u.isDemo && String(process.env.DEMO_MODE).toLowerCase() !== 'false'
+  && u.role !== 'superadmin' && u.role !== 'company');
+
+module.exports = { isDemoAccount, featuresOf, hashPassword, checkPassword, checkMissingUser, passwordProblem, isAdmin, toPublic, instPublic, instAccess };

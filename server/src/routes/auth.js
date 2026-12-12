@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const store = require('../store');
 const { notify, notifyCompany } = require('../utils/notify');
+const { isDemoAccount } = require('../utils/users');
 const otp = require('../utils/otp');
 const devices = require('../utils/devices');
 const { dutyPeople } = require('../utils/duties');
@@ -62,7 +63,7 @@ router.post('/lookup', authLimiter, (req, res) => {
 // Demo accounts (in demo mode) skip the code, because their emails are not real.
 const PRIVILEGED = ['admin', 'superadmin', 'company'];
 function codeReason(user, deviceKey) {
-  if (demoMode() && user.isDemo) return null;
+  if (isDemoAccount(user)) return null;
   if (!otp.canDeliver()) return null; // email is not set up (a warning is printed when the server starts)
   if (!user.email || !user.emailVerified) return 'verify';
   if (PRIVILEGED.includes(user.role) && !devices.trusted(user, deviceKey)) return 'device';
@@ -74,7 +75,6 @@ const codeMail = (user, reason) => ({
   lines: [reason === 'verify'
     ? 'Enter this code in Campusly to confirm this email belongs to you. You only do this once.'
     : 'Someone (hopefully you) signed in to your Campusly account on a new device. Enter this code to continue.'],
-  demo: !!user.isDemo,
 });
 
 // Either signs the person in, or starts the email-code step.
@@ -243,6 +243,8 @@ function askForHelp(user) {
 router.post(['/code/send', '/forgot'], codeLimiter, ah(async (req, res) => {
   const body = req.body || {};
   const user = findForCode(body);
+  // Demo accounts keep their demo password: their emails are made up, so no code can prove who is asking.
+  if (isDemoAccount(user)) throw new HttpError(400, 'This is a demo account. It cannot reset its password; use the demo password you were given.');
   const out = { message: 'If this account has an email, a 6-digit code is on its way. It works for 10 minutes. No email? Visit your institution\'s account support office.' };
   if (!user || !['active', undefined].includes(user.status)) return res.json(out);
   if (!user.email) {
@@ -254,18 +256,18 @@ router.post(['/code/send', '/forgot'], codeLimiter, ah(async (req, res) => {
     return res.json(out);
   }
   const sent = await otp.send(`reset:${user.id}`, {
-    email: user.email, demo: !!user.isDemo, subject: 'Your Campusly password code',
+    email: user.email, subject: 'Your Campusly password code',
     heading: `Hi ${user.name.split(' ')[0]}, here is your code`,
     lines: ['Enter this code in Campusly to choose your password.'],
   });
-  res.json({ ...out, devCode: sent.devCode });
+  res.json({ ...out, devCode: sent.devCode }); // devCode only exists on a computer without email set up
 }));
 
 // POST /api/auth/code/reset  { identifier, institutionId?, code, password, deviceKey }  Sets the password and signs in.
 router.post('/code/reset', codeLimiter, ah(async (req, res) => {
   const body = req.body || {};
   const user = findForCode(body);
-  if (!user) throw new HttpError(400, 'This code has expired. Ask for a new one.');
+  if (!user || isDemoAccount(user)) throw new HttpError(400, 'This code has expired. Ask for a new one.');
   const problem = passwordProblem(body.password);
   if (problem) throw new HttpError(400, 'Please fix the highlighted fields.', { password: problem });
   otp.check(`reset:${user.id}`, body.code);
@@ -456,7 +458,7 @@ router.post('/email/code', requireAuth, codeLimiter, ah(async (req, res) => {
   const taken = store.db.users.some((x) => x.id !== u.id && x.email && x.email.toLowerCase() === email
     && (u.institutionId ? x.institutionId === u.institutionId : !x.institutionId));
   if (taken) throw new HttpError(400, 'Please fix the highlighted fields.', { email: 'Another account already uses this email.' });
-  const sent = await otp.send(`chg:${u.id}`, { email, demo: !!u.isDemo, subject: 'Confirm your new Campusly email', heading: 'Confirm your new email', lines: ['Enter this code in Campusly to start using this email.'] });
+  const sent = await otp.send(`chg:${u.id}`, { email, subject: 'Confirm your new Campusly email', heading: 'Confirm your new email', lines: ['Enter this code in Campusly to start using this email.'] });
   res.json(sent);
 }));
 

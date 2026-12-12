@@ -110,6 +110,18 @@ async function start() {
   closeInterrupted();
   warnExpiringPlans();
   setInterval(warnExpiringPlans, 60 * 60 * 1000);
+  // The owner and Campusly team are real accounts, even in databases made by older versions that marked them as demo.
+  const fixed = store.db.users.filter((u) => (u.role === 'superadmin' || u.role === 'company') && u.isDemo);
+  if (fixed.length) { fixed.forEach((u) => { u.isDemo = false; }); store.save(); console.log(`Marked ${fixed.length} Campusly team account(s) as real (not demo).`); }
+  // OWNER_EMAIL moves the owner off the made-up starter address, so sign-in codes can reach them.
+  const ownerEmail = String(process.env.OWNER_EMAIL || '').trim().toLowerCase();
+  const owner = store.db.users.find((u) => u.role === 'superadmin');
+  if (owner && ownerEmail && owner.email === 'owner@campusly.com.bd' && ownerEmail !== owner.email) {
+    owner.email = ownerEmail;
+    owner.emailVerified = false;
+    store.save();
+    console.log('The owner account now uses the email from OWNER_EMAIL.');
+  }
   require('./utils/reminders').startReminders();
   sessions.purge();
   setInterval(sessions.purge, 60 * 60 * 1000).unref();

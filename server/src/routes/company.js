@@ -239,7 +239,7 @@ async function sendHelpCode(u, where) {
   if (!u.email) throw new HttpError(400, 'This account has no email.');
   sessions.revokeAll(u.id);
   return otp.send(`reset:${u.id}`, {
-    email: u.email, demo: !!u.isDemo, subject: 'Your Campusly password code',
+    email: u.email, subject: 'Your Campusly password code',
     heading: `Hi ${u.name.split(' ')[0]}, here is your code`,
     lines: [`The Campusly team sent you this code because you asked for help with your ${where} account.`,
       'Open Campusly, choose Sign in, enter your email, then "First time or forgot password?" and enter this code.'],

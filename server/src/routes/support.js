@@ -69,8 +69,9 @@ router.post('/people/:id/send-code', ah(async (req, res) => {
   const u = target(req);
   if (!u.email) throw new HttpError(400, 'This account has no email. Check the person face to face, then add their email first.');
   if (u.status === 'blocked') throw new HttpError(400, 'Unblock the account first.');
+  if (require('../utils/users').isDemoAccount(u)) throw new HttpError(400, 'This is a demo account with a made-up email. It keeps its demo password.');
   const sent = await otp.send(`reset:${u.id}`, {
-    email: u.email, demo: !!u.isDemo, subject: 'Your Campusly password code',
+    email: u.email, subject: 'Your Campusly password code',
     heading: `Hi ${u.name.split(' ')[0]}, here is your code`,
     lines: [`${req.inst.name}'s account support sent you this code.`,
       'Open Campusly, choose Sign in, enter your ID or email, then "First time or forgot password?" and enter this code.'],

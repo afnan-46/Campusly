@@ -225,23 +225,34 @@ test('address suggestions know well-known universities', async () => {
   assert.equal((await call('GET', '/public/places?q=ewu')).data.places[0].name, 'East West University');
 });
 
-test('with email set up: demo accounts still see their code on screen, real accounts get an email', async () => {
+test('with email set up, codes go only by email; demo accounts and the owner can never get a code on screen', async () => {
   const otp = require('../src/utils/otp.js');
   const sent = [];
   const realFetch = global.fetch;
   process.env.BREVO_API_KEY = 'test-key';
   process.env.MAIL_FROM = 'campusly@example.com';
-  global.fetch = async (url, opts) => { sent.push({ url, body: JSON.parse(opts.body) }); return { ok: true, status: 201, json: async () => ({}) }; };
+  global.fetch = async (url, opts) => {
+    if (!String(url).includes('brevo.com')) return realFetch(url, opts); // only email is pretended
+    sent.push({ url, body: JSON.parse(opts.body) });
+    return { ok: true, status: 201, json: async () => ({}) };
+  };
   try {
-    const demo = await otp.send('t:demo', { email: 'made-up@ewubd.edu', subject: 's', heading: 'h', demo: true });
-    assert.match(demo.devCode, /^\d{6}$/);
-    assert.equal(demo.sentTo, undefined);
-    assert.equal(sent.length, 0, 'nothing is emailed to a made-up address');
     const real = await otp.send('t:real', { email: 'rafi.karim@gmail.com', subject: 's', heading: 'h', fallback: true });
-    assert.equal(real.devCode, undefined, 'a real code is never shown on screen once email works');
+    assert.equal(real.devCode, undefined, 'a code is never shown on screen once email works');
     assert.match(real.sentTo, /^ra\*+@gmail\.com$/);
-    assert.equal(sent.length, 1);
     assert.equal(sent[0].body.to[0].email, 'rafi.karim@gmail.com');
+    // A demo account cannot reset its password at all (its email is made up, so nobody can prove who is asking).
+    const demo = await call('POST', '/auth/code/send', { body: { institutionId: ewu.id, identifier: '2023-1-60-145' } });
+    assert.equal(demo.status, 400);
+    assert.equal(demo.data.devCode, undefined);
+    // The owner is never a demo account, even if an old database says so.
+    const owner = store.db.users.find((u) => u.role === 'superadmin');
+    owner.isDemo = true;
+    const o = await call('POST', '/auth/code/send', { body: { identifier: owner.email } });
+    assert.equal(o.status, 200);
+    assert.equal(o.data.devCode, undefined, 'never on screen');
+    assert.equal(sent[sent.length - 1].body.to[0].email, owner.email, 'emailed to the owner instead');
+    owner.isDemo = false;
   } finally {
     global.fetch = realFetch;
     delete process.env.BREVO_API_KEY;

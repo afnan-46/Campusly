@@ -68,9 +68,9 @@ test('a student sending an offensive word is blocked, signed out and reported to
   assert.equal((await call('GET', '/auth/me', { token: t })).status, 401, 'signed out');
   const again = await call('POST', '/auth/login', { body: { institutionId: ewu.id, identifier: '2022-1-60-087', password: 'student123' } });
   assert.equal(again.status, 403);
-  // The account support office (or the admins when none is set) hears about it.
-  const admin = user('admin@ewubd.edu');
-  assert.ok(store.db.notifications.some((x) => x.to === admin.id && /was blocked/.test(x.text)));
+  // The account support office (Student Services in the demo) hears about it.
+  const helper = user('studentservices@ewubd.edu');
+  assert.ok(store.db.notifications.some((x) => x.to === helper.id && /was blocked/.test(x.text)));
   // The admin sees it and unblocks from Accounts, with a note.
   const a = await login('admin@ewubd.edu', 'admin123');
   const people = await call('GET', '/support/people', { token: a });

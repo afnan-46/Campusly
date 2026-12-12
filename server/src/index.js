@@ -87,7 +87,7 @@ function startupChecks() {
     console.warn('SECURITY: email is not set up (BREVO_API_KEY or SMTP_*), so sign-in codes cannot be sent. Email codes are skipped at sign-in and "forgot password" cannot work until you set it up. See DEPLOY.md.');
   }
   if (String(process.env.DEMO_MODE).toLowerCase() !== 'false') {
-    console.warn('SECURITY: DEMO_MODE is on, so demo accounts and their passwords are shown on the sign-in page. Set DEMO_MODE=false for real use.');
+    console.warn('Note: DEMO_MODE is on, so the demo institutions and their sample accounts are kept. Set DEMO_MODE=false when only real institutions remain.');
   }
 }
 
@@ -96,7 +96,9 @@ async function start() {
   try {
     await store.load(uri);
   } catch (e) {
-    console.error(`\nCould not connect to MongoDB at ${uri}\n${e.message}\nStart MongoDB (or MongoDB Compass's local server) and try again.\n`);
+    // Never print the database password: logs are seen by more people than the secret should be.
+    const hide = (t) => String(t || '').replace(/(mongodb(?:\+srv)?:\/\/[^:\/@\s]*:)[^\s"']*(@)/gi, '$1*****$2');
+    console.error(`\nCould not connect to MongoDB at ${hide(uri)}\n${hide(e.message)}\nCheck MONGO_URI: it should look like mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/campusly (one @ only).\n`);
     process.exit(1);
   }
   if (!store.db.users.length && String(process.env.SEED_ON_EMPTY).toLowerCase() !== 'false') {

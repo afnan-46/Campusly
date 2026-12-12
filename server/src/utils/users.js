@@ -24,7 +24,9 @@ function passwordProblem(pw) {
 const isAdmin = (u) => u.role === 'admin';
 
 // The institution summary sent with every signed-in user.
-const instPublic = (i) => (i ? { id: i.id, type: i.type, name: i.name, shortName: i.shortName, city: i.city } : null);
+const FEATURE_DEFAULTS = { results: false, notices: true, waitlist: true };
+const featuresOf = (i) => ({ ...FEATURE_DEFAULTS, ...((i && i.features) || {}) });
+const instPublic = (i) => (i ? { id: i.id, type: i.type, name: i.name, shortName: i.shortName, city: i.city, features: featuresOf(i) } : null);
 
 // The institution's plan and whether it is usable right now.
 function instAccess(i) {
@@ -37,7 +39,7 @@ function instAccess(i) {
 
 // What the browser is allowed to see about a user (never the password hash).
 function toPublic(u) {
-  const out = { id: u.id, role: u.role, name: u.name, email: u.email || '', mustChangePassword: !!u.mustChangePassword };
+  const out = { id: u.id, role: u.role, name: u.name, email: u.email || '', emailVerified: !!u.emailVerified, mustChangePassword: !!u.mustChangePassword };
   if (u.role === 'superadmin' || u.role === 'company') {
     out.title = u.title || (u.role === 'superadmin' ? 'Owner' : 'Company staff');
     return out;
@@ -53,7 +55,9 @@ function toPublic(u) {
   if (u.role === 'faculty') Object.assign(out, { title: u.title || '', room: u.room || '', hours: u.hours || [] });
   if (u.role === 'staff') Object.assign(out, { title: u.title || '', office: u.office, isAdmin: false });
   if (u.role === 'admin') Object.assign(out, { title: u.title || 'Administrator', isAdmin: true });
+  // Extra jobs this person does for the institution (account support, results, message holds).
+  if (u.role === 'staff' || u.role === 'admin') out.duties = require('./duties').dutiesOf(u, inst);
   return out;
 }
 
-module.exports = { hashPassword, checkPassword, checkMissingUser, passwordProblem, isAdmin, toPublic, instPublic, instAccess };
+module.exports = { featuresOf, hashPassword, checkPassword, checkMissingUser, passwordProblem, isAdmin, toPublic, instPublic, instAccess };

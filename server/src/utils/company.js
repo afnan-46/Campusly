@@ -1,7 +1,6 @@
 // Shared logic for plans, applications, payments and subscriptions.
-const crypto = require('crypto');
 const store = require('../store');
-const { hashPassword } = require('./users');
+const { welcomeEmail } = require('./welcome');
 const { notify } = require('./notify');
 const { PHONE_RE, normalisePhone } = require('./sms');
 const { defaultsFor } = require('../config/terms');
@@ -10,15 +9,8 @@ const {
 } = require('../config/plans');
 
 const clean = (v, max = 80) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, max);
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const TRX_RE = /^[A-Za-z0-9]{8,12}$/;
-
-// A first password that is easy to read out over the phone. The person must change it on first sign-in.
-function tempPassword() {
-  const words = ['Rose', 'Lotus', 'River', 'Mango', 'Tiger', 'Sun', 'Hill', 'Rain', 'Moon', 'Star', 'Palm', 'Jute', 'Lily', 'Cloud', 'Bird', 'Leaf'];
-  const pick = () => words[crypto.randomInt(words.length)];
-  return `${pick()}-${pick()}-${crypto.randomInt(1000, 9999)}`;
-}
 
 const trxTaken = (trx) => {
   const t = String(trx || '').toUpperCase();
@@ -83,13 +75,14 @@ async function approveApplication(app, by) {
   extendSubscription(inst, app.payment);
   store.db.institutions.push(inst);
 
-  const password = tempPassword();
+  // No password: the applicant chooses it with a code sent to the email they confirmed when applying.
   const admin = {
     id: store.newId(), institutionId: inst.id, role: 'admin', name: app.contact.name, email: app.contact.email,
     phone: normalisePhone(app.contact.phone), smsAlerts: true, title: app.contact.designation || 'Administrator', status: 'active',
-    passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
+    passwordHash: null, emailVerified: !!app.emailVerified, isDemo: false, createdAt: store.now(),
   };
   store.db.users.push(admin);
+  welcomeEmail(admin, inst);
   notify(admin.id, `Welcome to Campusly. ${inst.name} is ready: start by adding teachers, students and offices.`, '/');
 
   if (!app.payment.trial) {
@@ -101,9 +94,9 @@ async function approveApplication(app, by) {
     });
   }
   Object.assign(app, { status: 'approved', institutionId: inst.id, decidedAt: store.now(), decidedBy: by.name });
-  return { inst, admin, password };
+  return { inst, admin };
 }
 
 module.exports = {
-  clean, EMAIL_RE, PHONE_RE, tempPassword, readPayment, paymentOut, extendSubscription, approveApplication, trxTaken,
+  clean, EMAIL_RE, PHONE_RE, readPayment, paymentOut, extendSubscription, approveApplication, trxTaken,
 };

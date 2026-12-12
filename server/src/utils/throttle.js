@@ -27,7 +27,12 @@ function fail(scope, id) {
   tries.set(k, t);
 }
 
-const clear = (scope, id) => { tries.delete(keyOf(scope, id)); };
+const clear = (scope, id) => { if (id) tries.delete(keyOf(scope, id)); };
+const isLocked = (scope, id) => {
+  if (!id) return false;
+  const t = tries.get(keyOf(scope, id));
+  return !!(t && t.lockedUntil > Date.now());
+};
 
 // Drop old entries so the map cannot grow forever.
 const timer = setInterval(() => {
@@ -36,4 +41,4 @@ const timer = setInterval(() => {
 }, 10 * 60 * 1000);
 timer.unref();
 
-module.exports = { check, fail, clear };
+module.exports = { check, fail, clear, isLocked };

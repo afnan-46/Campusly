@@ -4,13 +4,15 @@
 const express = require('express');
 const store = require('../store');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { hashPassword } = require('../utils/users');
+const otp = require('../utils/otp');
+const sessions = require('../utils/sessions');
+const { welcomeEmail } = require('../utils/welcome');
 const { HttpError, ah } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instAccess } = require('../utils/users');
 const { planByKey, cycleByKey, METHOD_LABEL, addDays, PLANS } = require('../config/plans');
 const {
-  clean, EMAIL_RE, tempPassword, paymentOut, extendSubscription, approveApplication,
+  clean, EMAIL_RE, paymentOut, extendSubscription, approveApplication,
 } = require('../utils/company');
 
 const router = express.Router();
@@ -142,13 +144,13 @@ router.post('/applications/:id/approve', ah(async (req, res) => {
   if (store.db.institutions.some((i) => i.name.toLowerCase() === a.institution.name.toLowerCase())) {
     throw new HttpError(400, 'An institution with this name already exists. Reject this application or ask them to use their existing account.');
   }
-  const { inst, admin, password } = await approveApplication(a, req.user);
-  a.notes.push({ by: req.user.name, at: store.now(), text: 'Approved. Institution and admin account created.' });
+  const { inst, admin } = await approveApplication(a, req.user);
+  a.notes.push({ by: req.user.name, at: store.now(), text: 'Approved. Institution and admin account created. The admin chooses a password with an email code.' });
   store.save();
   res.json({
     application: appOut(a),
     institution: instOut(inst),
-    credentials: { name: admin.name, email: admin.email, phone: admin.phone, password, institution: inst.name },
+    admin: { name: admin.name, email: admin.email, phone: admin.phone, institution: inst.name },
   });
 }));
 
@@ -212,8 +214,8 @@ router.post('/institutions/:id/extend', ownerOnly, (req, res) => {
   res.json({ institution: instOut(i) });
 });
 
-// POST /api/company/institutions/:id/admins  { name, email }  Adds another admin with a first password.
-router.post('/institutions/:id/admins', ah(async (req, res) => {
+// POST /api/company/institutions/:id/admins  { name, email }  Adds another admin. They choose their password with an email code.
+router.post('/institutions/:id/admins', (req, res) => {
   const i = findInst(req.params.id);
   const name = clean((req.body || {}).name);
   const email = clean((req.body || {}).email, 120).toLowerCase();
@@ -222,26 +224,36 @@ router.post('/institutions/:id/admins', ah(async (req, res) => {
   if (!EMAIL_RE.test(email)) errs.email = 'Enter a valid email.';
   else if (store.db.users.some((u) => u.institutionId === i.id && u.email === email)) errs.email = 'Someone at this institution already uses this email.';
   if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
-  const password = tempPassword();
-  store.db.users.push({
+  const admin = {
     id: store.newId(), institutionId: i.id, role: 'admin', name, email, title: 'Administrator', status: 'active',
-    passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
-  });
+    passwordHash: null, isDemo: false, createdAt: store.now(),
+  };
+  store.db.users.push(admin);
+  welcomeEmail(admin, i);
   store.save();
-  res.status(201).json({ institution: instOut(i), credentials: { name, email, password, institution: i.name } });
-}));
+  res.status(201).json({ institution: instOut(i), admin: { name, email, institution: i.name } });
+});
 
-// POST /api/company/institutions/:id/admins/:userId/password  A forgotten admin password: make a temporary one.
-router.post('/institutions/:id/admins/:userId/password', ownerOnly, ah(async (req, res) => {
+// Emails a password code to an admin or team member who is locked out. Nobody at Campusly sees the code.
+async function sendHelpCode(u, where) {
+  if (!u.email) throw new HttpError(400, 'This account has no email.');
+  sessions.revokeAll(u.id);
+  return otp.send(`reset:${u.id}`, {
+    email: u.email, demo: !!u.isDemo, subject: 'Your Campusly password code',
+    heading: `Hi ${u.name.split(' ')[0]}, here is your code`,
+    lines: [`The Campusly team sent you this code because you asked for help with your ${where} account.`,
+      'Open Campusly, choose Sign in, enter your email, then "First time or forgot password?" and enter this code.'],
+  });
+}
+
+// POST /api/company/institutions/:id/admins/:userId/send-code  An admin cannot get in: email them a code.
+router.post('/institutions/:id/admins/:userId/send-code', ownerOnly, ah(async (req, res) => {
   const i = findInst(req.params.id);
   const u = store.db.users.find((x) => x.id === req.params.userId && x.institutionId === i.id && x.role === 'admin');
   if (!u) throw new HttpError(404, 'Admin not found.');
-  const password = tempPassword();
-  u.passwordHash = await hashPassword(password);
-  u.mustChangePassword = true;
-  require('../utils/sessions').revokeAll(u.id);
+  const sent = await sendHelpCode(u, i.name);
   store.save();
-  res.json({ institution: instOut(i), credentials: { name: u.name, email: u.email, password, institution: i.name } });
+  res.json({ message: `A code was emailed to ${sent.sentTo}. ${u.name} uses it to choose a new password.` });
 }));
 
 // ---------- Payments (renewals and upgrades) ----------
@@ -294,7 +306,7 @@ router.get('/team', (req, res) => {
 });
 
 // POST /api/company/team  { name, email, title }
-router.post('/team', ownerOnly, ah(async (req, res) => {
+router.post('/team', ownerOnly, (req, res) => {
   const name = clean((req.body || {}).name);
   const email = clean((req.body || {}).email, 120).toLowerCase();
   const title = clean((req.body || {}).title, 60) || 'Company staff';
@@ -303,15 +315,14 @@ router.post('/team', ownerOnly, ah(async (req, res) => {
   if (!EMAIL_RE.test(email)) errs.email = 'Enter a valid email.';
   else if (store.db.users.some((u) => (u.role === 'superadmin' || u.role === 'company') && u.email === email)) errs.email = 'This email is already on the team.';
   if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
-  const password = tempPassword();
   const u = {
     id: store.newId(), role: 'company', name, email, title, status: 'active',
-    passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
+    passwordHash: null, isDemo: false, createdAt: store.now(),
   };
   store.db.users.push(u);
   store.save();
-  res.status(201).json({ member: teamOut(u), credentials: { name, email, password } });
-}));
+  res.status(201).json({ member: teamOut(u) });
+});
 
 // DELETE /api/company/team/:id
 router.delete('/team/:id', ownerOnly, (req, res) => {
@@ -324,16 +335,13 @@ router.delete('/team/:id', ownerOnly, (req, res) => {
 });
 
 // GET /api/company/plans
-// POST /api/company/team/:id/password  A forgotten office-staff password: make a temporary one.
-router.post('/team/:id/password', ownerOnly, ah(async (req, res) => {
+// POST /api/company/team/:id/send-code  A team member cannot get in: email them a code.
+router.post('/team/:id/send-code', ownerOnly, ah(async (req, res) => {
   const u = store.db.users.find((x) => x.id === req.params.id && x.role === 'company');
   if (!u) throw new HttpError(404, 'Team member not found.');
-  const password = tempPassword();
-  u.passwordHash = await hashPassword(password);
-  u.mustChangePassword = true;
-  require('../utils/sessions').revokeAll(u.id);
+  const sent = await sendHelpCode(u, 'Campusly team');
   store.save();
-  res.json({ credentials: { name: u.name, email: u.email, password, institution: 'Campusly company portal' } });
+  res.json({ message: `A code was emailed to ${sent.sentTo}.` });
 }));
 
 router.get('/plans', (req, res) => res.json({ plans: PLANS }));

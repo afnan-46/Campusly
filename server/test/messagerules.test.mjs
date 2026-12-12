@@ -1,6 +1,6 @@
 // Run with: npm test --prefix server   (MongoDB must be running)
-// Message rules: no links or offensive words (students get blocked), one emergency message a month
-// between students, a send-rate limit, and reporting a message to the admins.
+// Message rules: no links or offensive words (students get blocked), no student-to-student messages,
+// at most 3 unanswered messages to a teacher, teacher holds, a send-rate limit, and reporting a message.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -68,27 +68,76 @@ test('a student sending an offensive word is blocked, signed out and reported to
   assert.equal((await call('GET', '/auth/me', { token: t })).status, 401, 'signed out');
   const again = await call('POST', '/auth/login', { body: { institutionId: ewu.id, identifier: '2022-1-60-087', password: 'student123' } });
   assert.equal(again.status, 403);
+  // The account support office (or the admins when none is set) hears about it.
   const admin = user('admin@ewubd.edu');
   assert.ok(store.db.notifications.some((x) => x.to === admin.id && /was blocked/.test(x.text)));
-  // The admin sees it and unblocks.
+  // The admin sees it and unblocks from Accounts, with a note.
   const a = await login('admin@ewubd.edu', 'admin123');
-  const people = await call('GET', '/admin/people?role=student', { token: a });
-  assert.ok(JSON.stringify(people.data).includes('"blocked":true'));
-  assert.equal((await call('POST', `/admin/people/${u.id}/unblock`, { token: a })).status, 200);
+  const people = await call('GET', '/support/people', { token: a });
+  assert.ok(people.data.people.some((p) => p.id === u.id && p.status === 'blocked' && /bastard/.test(p.blockedReason)));
+  assert.equal((await call('POST', `/support/people/${u.id}/unblock`, { token: a, body: { note: '' } })).status, 400, 'a note is needed');
+  assert.equal((await call('POST', `/support/people/${u.id}/unblock`, { token: a, body: { note: 'Spoke to him, he apologised.' } })).status, 200);
   assert.ok(await login('2022-1-60-087', 'student123'));
+  assert.ok(store.db.audit.some((x) => x.targetId === u.id && x.action === 'Unblocked the account'));
 });
 
-test('students may send one emergency message a month to a classmate', async () => {
+test('students cannot message other students at all', async () => {
   const t = await login('2023-2-60-110', 'student123');
-  const first = await send(t, '2023-1-60-145', 'Emergency: the CSE302 lab test moved to 9 am tomorrow.');
-  assert.equal(first.status, 201, first.data.message);
-  assert.equal(first.data.message.emergency, true);
-  const second = await send(t, '2023-1-60-145', 'Also bring your ID card.');
-  assert.equal(second.status, 429);
-  const thread = await call('GET', `/messages/${user('2023-1-60-145').id}`, { token: t });
+  const r = await send(t, '2023-1-60-145', 'Emergency: the CSE302 lab test moved to 9 am tomorrow.');
+  assert.equal(r.status, 403);
+  assert.match(r.data.message, /cannot message other students/);
+  const contacts = await call('GET', '/messages/contacts', { token: t });
+  assert.ok(!contacts.data.contacts.some((c) => c.role === 'student'));
+});
+
+test('a student can send a teacher 3 messages without a reply, then waits', async () => {
+  const t = await login('2023-2-60-110', 'student123');
+  const teacher = 'farhana.akter@ewubd.edu';
+  const tid = user(teacher).id;
+  // Start clean: the teacher writes first.
+  const f = await login(teacher, 'faculty123');
+  assert.equal((await send(f, '2023-2-60-110', 'Mim, please see me about the lab report.')).status, 201);
+  for (let i = 1; i <= 3; i += 1) assert.equal((await send(t, teacher, `Ma'am, question number ${i} about the lab report.`)).status, 201);
+  const thread = await call('GET', `/messages/${tid}`, { token: t });
   assert.equal(thread.data.canSend, false);
-  // Messages to teachers are not limited.
-  assert.equal((await send(t, 'farhana.akter@ewubd.edu', 'Ma\'am, I will be late to the lab.')).status, 201);
+  assert.match(thread.data.reason, /3 messages without a reply/);
+  assert.equal((await send(t, teacher, 'One more question.')).status, 429);
+  // The teacher answers: the student can write again.
+  assert.equal((await send(f, '2023-2-60-110', 'Come at 11.')).status, 201);
+  assert.equal((await send(t, teacher, 'Thank you, ma\'am.')).status, 201);
+  const again = await call('GET', `/messages/${tid}`, { token: t });
+  assert.match(again.data.note, /2 more messages/);
+});
+
+test('a teacher can put a student on hold with a reason; the holds office gets it and can lift it', async () => {
+  const teacher = 'farhana.akter@ewubd.edu';
+  const f = await login(teacher, 'faculty123');
+  const sid = user('2023-2-60-110').id;
+  // Office for holds: Student Welfare.
+  const a = await login('admin@ewubd.edu', 'admin123');
+  assert.equal((await call('PATCH', '/admin/settings', { token: a, body: { duties: { holds: 'Student Welfare' } } })).status, 200);
+  assert.equal((await call('POST', `/messages/${sid}/hold`, { token: f, body: { reason: 'short' } })).status, 400, 'reason too short');
+  const r = await call('POST', `/messages/${sid}/hold`, { token: f, body: { reason: 'Sends the same question many times a day after being answered.' } });
+  assert.equal(r.status, 200, r.data.message);
+  assert.match(r.data.message, /Student Welfare/);
+  const welfare = store.db.users.filter((u) => u.institutionId === ewu.id && u.role === 'staff' && u.office === 'Student Welfare');
+  assert.ok(welfare.length);
+  assert.ok(store.db.notifications.some((x) => x.to === welfare[0].id && /many times a day/.test(x.text)), 'the office got the reason');
+  const t = await login('2023-2-60-110', 'student123');
+  const thread = await call('GET', `/messages/${user(teacher).id}`, { token: t });
+  assert.equal(thread.data.canSend, false);
+  assert.match(thread.data.reason, /on hold/);
+  assert.ok(!/many times a day/.test(thread.data.reason), 'the student is pointed to the office');
+  // Another teacher cannot see the holds list; the office can, and lifts it with a note.
+  assert.equal((await call('GET', '/messages/holds/all', { token: await login('mahfuz.rahman@ewubd.edu', 'faculty123') })).status, 403);
+  const w = (await call('POST', '/auth/login', { body: { institutionId: ewu.id, identifier: welfare[0].email, password: 'staff123' } })).data.token;
+  const holds = await call('GET', '/messages/holds/all', { token: w });
+  assert.equal(holds.data.holds.length, 1);
+  assert.equal((await call('POST', '/messages/holds/lift', { token: w, body: { studentId: sid, teacherId: user(teacher).id, note: 'Talked with the student.' } })).status, 200);
+  assert.equal((await call('GET', `/messages/${user(teacher).id}`, { token: t })).data.reason.includes('on hold'), false);
+  // The teacher can hold and lift by themselves too.
+  assert.equal((await call('POST', `/messages/${sid}/hold`, { token: f, body: { reason: 'Again sending too many messages late at night.' } })).status, 200);
+  assert.equal((await call('DELETE', `/messages/${sid}/hold`, { token: f })).status, 200);
 });
 
 test('a received message can be reported to the admins', async () => {

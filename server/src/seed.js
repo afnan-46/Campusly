@@ -15,23 +15,24 @@ const ago = (h) => new Date(Date.now() - h * 36e5).toISOString();
 async function seedDatabase() {
   const db = store.reset();
   // The Campusly owner and office staff never get a published password.
-  // Set OWNER_PASSWORD / COMPANY_PASSWORD in server/.env, or a random one is made and printed once here.
-  const { tempPassword } = require('./utils/company');
-  const ownerPw = process.env.OWNER_PASSWORD || tempPassword();
-  const companyPw = process.env.COMPANY_PASSWORD || tempPassword();
+  // Set OWNER_PASSWORD / COMPANY_PASSWORD in server/.env; otherwise they choose one with an email code
+  // ("First time or forgot password?" on the company sign-in page). OWNER_EMAIL sets the owner's email.
+  const ownerPw = process.env.OWNER_PASSWORD || '';
+  const companyPw = process.env.COMPANY_PASSWORD || '';
+  const ownerEmail = String(process.env.OWNER_EMAIL || 'owner@campusly.com.bd').trim().toLowerCase();
   const hashes = {
     student: await hashPassword('student123'),
     faculty: await hashPassword('faculty123'),
     staff: await hashPassword('staff123'),
     admin: await hashPassword('admin123'),
-    superadmin: await hashPassword(ownerPw),
-    company: await hashPassword(companyPw),
+    superadmin: ownerPw ? await hashPassword(ownerPw) : null,
+    company: companyPw ? await hashPassword(companyPw) : null,
   };
 
   // Campusly company side: the owner, and office staff who read applications and check payments.
-  db.users.push({ id: store.newId(), role: 'superadmin', name: 'Campusly Owner', email: 'owner@campusly.com.bd', title: 'Owner', passwordHash: hashes.superadmin, status: 'active', isDemo: true, createdAt: ago(900) });
-  db.users.push({ id: store.newId(), role: 'company', name: 'Rina Sultana', email: 'rina@campusly.com.bd', title: 'Sales and onboarding', passwordHash: hashes.company, status: 'active', isDemo: true, createdAt: ago(600) });
-  db.users.push({ id: store.newId(), role: 'company', name: 'Imran Hossain', email: 'imran@campusly.com.bd', title: 'Accounts', passwordHash: hashes.company, status: 'active', isDemo: true, createdAt: ago(600) });
+  db.users.push({ id: store.newId(), role: 'superadmin', name: 'Campusly Owner', email: ownerEmail, title: 'Owner', passwordHash: hashes.superadmin, status: 'active', isDemo: false, createdAt: ago(900) });
+  db.users.push({ id: store.newId(), role: 'company', name: 'Rina Sultana', email: 'rina@campusly.com.bd', title: 'Sales and onboarding', passwordHash: hashes.company, status: 'active', isDemo: false, createdAt: ago(600) });
+  db.users.push({ id: store.newId(), role: 'company', name: 'Imran Hossain', email: 'imran@campusly.com.bd', title: 'Accounts', passwordHash: hashes.company, status: 'active', isDemo: false, createdAt: ago(600) });
 
   // Builds one institution with its people, courses, meetings, reports and notifications.
   function institution({ type, name, shortName, city, people, courses, appts = [], pastAppts = [], reports = [], notes = [], counter, plan, cycle, daysLeft, trial = false, paid = [] }) {
@@ -260,8 +261,7 @@ async function seedDatabase() {
   await store.save();
   await require('./demoExtras').ensureDemoExtras();
   const count = (role) => db.users.filter((u) => u.role === role).length;
-  if (!process.env.OWNER_PASSWORD) console.log(`Campusly owner (owner@campusly.com.bd) password: ${ownerPw}  (shown once; change it after signing in)`);
-  if (!process.env.COMPANY_PASSWORD) console.log(`Campusly office staff password: ${companyPw}  (shown once)`);
+  if (!ownerPw) console.log(`Campusly owner (${ownerEmail}) has no password yet: on the company sign-in page choose "First time or forgot password?" to get a code by email.`);
   console.log(`Added 3 demo institutions (school, college, university) with ${count('student')} students, ${count('faculty')} teachers, `
     + `${count('staff')} office staff, ${count('admin')} admins and 1 Campusly owner.`);
 }

@@ -161,48 +161,6 @@ test('too many wrong passwords lock the account, even for the right password', a
   assert.match(locked.data.message, /locked/);
 });
 
-test('forgot password tells the right person and never returns a link', async () => {
-  const student = store.db.users.find((u) => u.sid === '2023-1-60-145');
-  const admins = store.db.users.filter((u) => u.institutionId === student.institutionId && u.role === 'admin');
-  const owner = store.db.users.find((u) => u.role === 'superadmin');
-  const before = store.db.notifications.length;
-  const r = await call('POST', '/auth/forgot', { body: { identifier: '2023-1-60-145' } });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.resetLink, undefined);
-  const mine = store.db.notifications.slice(before);
-  admins.forEach((a) => assert.ok(mine.some((n) => n.to === a.id && /forgot their password/.test(n.text)), 'admin told'));
-  // An admin's request goes to the Campusly owner.
-  const admin = admins[0];
-  const r2 = await call('POST', '/auth/forgot', { body: { identifier: admin.email } });
-  assert.equal(r2.status, 200);
-  assert.ok(store.db.notifications.some((n) => n.to === owner.id && n.text.includes(admin.name) && /admin of/.test(n.text)));
-  // Unknown accounts get the same answer.
-  const r3 = await call('POST', '/auth/forgot', { body: { identifier: 'nobody@nowhere.example' } });
-  assert.equal(r3.status, 200);
-  assert.equal(r3.data.message, r.data.message);
-});
-
-test('the owner can reset an institution admin and office staff, ending their sessions', async () => {
-  const owner = store.db.users.find((u) => u.role === 'superadmin');
-  const staffer = store.db.users.find((u) => u.role === 'company');
-  const admin = store.db.users.find((u) => u.institutionId === ewu.id && u.role === 'admin');
-  const { signToken } = require('../src/middleware/auth.js');
-  const ownerToken = signToken(owner);
-  const adminToken = signToken(admin);
-  const r = await call('POST', `/company/institutions/${ewu.id}/admins/${admin.id}/password`, { token: ownerToken });
-  assert.equal(r.status, 200, r.data.message);
-  assert.ok(r.data.credentials.password);
-  assert.equal((await call('GET', '/auth/me', { token: adminToken })).status, 401, 'old session ended');
-  const r2 = await call('POST', `/company/team/${staffer.id}/password`, { token: ownerToken });
-  assert.equal(r2.status, 200);
-  // Office staff cannot reset anyone.
-  const r3 = await call('POST', `/company/team/${staffer.id}/password`, { token: signToken(staffer) });
-  assert.ok([401, 403].includes(r3.status));
-  // Company accounts are never listed as demo accounts.
-  const demo = await call('GET', '/auth/demo-accounts?role=company');
-  assert.equal(demo.data.accounts.length, 0);
-});
-
 test('a file that only claims to be a picture is rejected and deleted', async () => {
   const fs = require('fs');
   const { UPLOAD_DIR } = require('../src/middleware/upload.js');
@@ -227,35 +185,4 @@ test('uploaded files cannot run as pages', async () => {
     assert.match(res.headers.get('content-security-policy'), /sandbox/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   } finally { fs.unlinkSync(`${UPLOAD_DIR}/${name}`); }
-});
-
-test('an approved applicant sets the admin password once from the status page', async () => {
-  const { approveApplication } = require('../src/utils/company.js');
-  const owner = store.db.users.find((u) => u.role === 'superadmin');
-  const app = {
-    id: store.newId(), code: 'APP-9901', status: 'approved', decidedAt: store.now(), notes: [], createdAt: store.now(),
-    institution: { type: 'college', name: `Test College ${Date.now()}`, city: 'Dhaka' },
-    contact: { name: 'Test Principal', email: 'principal@test.edu', phone: '01712345678' }, students: 100,
-    payment: { trial: true, plan: 'starter', cycle: 'monthly', amount: 0 },
-  };
-  store.db.applications.push(app);
-  await approveApplication(app, owner);
-  const pub = (path, opts) => call(opts ? 'POST' : 'GET', `/public${path}`, opts);
-  // Number and email alone show the status but do not allow setting the password.
-  const plain = await pub('/apply/APP-9901?email=principal@test.edu');
-  assert.equal(plain.data.canSetPassword, false);
-  assert.equal(plain.data.setupNeedsPhone, true);
-  const withPhone = await pub('/apply/APP-9901?email=principal@test.edu&phone=+8801712345678');
-  assert.equal(withPhone.data.canSetPassword, true);
-  // Wrong mobile is refused.
-  const wrong = await pub('/apply/APP-9901/password', { body: { email: 'principal@test.edu', phone: '01799999999', password: 'Good-pass-2026' } });
-  assert.equal(wrong.status, 404);
-  const ok = await pub('/apply/APP-9901/password', { body: { email: 'principal@test.edu', phone: '01712345678', password: 'Good-pass-2026' } });
-  assert.equal(ok.status, 200, ok.data.message);
-  const again = await pub('/apply/APP-9901/password', { body: { email: 'principal@test.edu', phone: '01712345678', password: 'Other-pass-2026' } });
-  assert.equal(again.status, 400, 'only once');
-  const inst = store.db.institutions.find((i) => i.applicationId === app.id);
-  const r = await call('POST', '/auth/login', { body: { institutionId: inst.id, identifier: 'principal@test.edu', password: 'Good-pass-2026' } });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.user.mustChangePassword, false);
 });

@@ -118,10 +118,8 @@ test('students and teachers can answer an office or admin that wrote first', asy
 
 test('the contact list holds exactly the people you may write to', async () => {
   const names = async (u) => (await call(u, 'GET', '/messages/contacts')).data.contacts.map((c) => c.id).sort();
-  // Teachers, plus classmates for an emergency message (students of the same department or course).
-  const classmates = store.db.users.filter((u) => u.institutionId === ewu.id && u.role === 'student' && u.status === 'active' && u.id !== p.mim.id
-    && (u.dept === p.mim.dept || (u.courses || []).some((c) => (p.mim.courses || []).includes(c)))).map((u) => u.id);
-  assert.deepEqual(await names(p.mim), [p.mahfuz.id, p.farhana.id, ...classmates].sort());
+  // Only teachers: students cannot message other students.
+  assert.deepEqual(await names(p.mim), [p.mahfuz.id, p.farhana.id].sort());
   assert.ok(!(await names(p.tanvir)).includes(p.mim.id));
   const all = store.db.users.filter((u) => u.institutionId === ewu.id && u.id !== p.admin.id && u.status === 'active').map((u) => u.id).sort();
   assert.deepEqual(await names(p.admin), all);
@@ -162,12 +160,12 @@ test('unread counts, read marks and conversation order', async () => {
 
 test('a thread is oldest first, and ?after= returns only newer messages, even within one millisecond', async () => {
   const sent = [];
-  for (let i = 0; i < 12; i += 1) sent.push((await send(p.nusrat, p.mahfuz, `m${i}`)).data.message);
-  const path = `/messages/${p.nusrat.id}`;
-  const all = (await call(p.mahfuz, 'GET', path)).data;
-  assert.deepEqual(all.messages.map((m) => m.text), sent.map((m) => m.text));
+  for (let i = 0; i < 12; i += 1) sent.push((await send(p.mahfuz, p.nusrat, `m${i}`)).data.message);
+  const path = `/messages/${p.mahfuz.id}`;
+  const all = (await call(p.nusrat, 'GET', path)).data;
+  assert.deepEqual(all.messages.slice(-12).map((m) => m.text), sent.map((m) => m.text));
   assert.equal(all.canSend, true);
-  const later = (await call(p.mahfuz, 'GET', `${path}?after=${sent[4].createdAt}`)).data.messages;
+  const later = (await call(p.nusrat, 'GET', `${path}?after=${sent[4].createdAt}`)).data.messages;
   assert.deepEqual(later.map((m) => m.text), sent.slice(5).map((m) => m.text));
 });
 

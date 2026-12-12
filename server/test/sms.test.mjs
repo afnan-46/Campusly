@@ -265,21 +265,17 @@ test('the SMS log is for admins only, and only shows their own institution', asy
   assert.equal((await call(other, 'GET', '/admin/sms-log')).data.entries.length, 0);
 });
 
-test('an admin can add and edit a phone; the temporary password is never in the SMS', async () => {
+test('an admin can add and edit a phone; no password is made or sent', async () => {
   const body = { role: 'staff', name: 'Sms Tester', email: 'sms.tester@ewubd.edu', office: inst.offices[0], phone: '01612345678' };
   let r = await call(admin, 'POST', '/admin/people', body);
   assert.equal(r.status, 201);
   assert.equal(r.data.person.phone, '8801612345678');
   assert.equal(r.data.person.smsAlerts, true);
+  assert.equal(r.data.temporaryPassword, undefined);
   const id = r.data.person.id;
-  const passwords = [r.data.temporaryPassword];
-  passwords.push((await call(admin, 'POST', `/admin/people/${id}/password`, {})).data.temporaryPassword);
-  const log = await settled();
-  assert.equal(log.length, 2);
-  log.forEach((s) => {
-    assert.ok(s.text.includes('East West University') && s.text.length < 160);
-    passwords.forEach((p) => assert.ok(!s.text.includes(p)));
-  });
+  assert.equal(store.userById(id).passwordHash, null, 'they choose their own password with an email code');
+  assert.equal((await call(admin, 'POST', `/admin/people/${id}/password`, {})).status, 404, 'the temporary-password route is gone');
+  assert.equal((await settled()).length, 0, 'no SMS about passwords');
   r = await call(admin, 'PATCH', `/admin/people/${id}`, { ...body, phone: 'nope' });
   assert.ok(r.data.fields.phone);
   const { phone, ...noPhone } = body;
@@ -288,14 +284,15 @@ test('an admin can add and edit a phone; the temporary password is never in the 
 });
 
 test('the Excel import saves phones, repairs the missing 0, and reports bad numbers', async () => {
-  const row = (n, Phone) => ({ Name: `Import Person ${n}`, 'Student ID': `IMP-00${n}`, Department: inst.groups[0], Phone });
+  const row = (n, Phone) => ({ Name: `Import Person ${n}`, 'Student ID': `IMP-00${n}`, Email: `imp${n}@std.ewubd.edu`, Department: inst.groups[0], Phone });
   const rows = [row(1, '01512345678'), row(2, '1512345679'), row(3, 'bad'), row(4, '')];
   const r = await call(admin, 'POST', '/admin/people/import', { role: 'student', mode: 'commit', rows });
   assert.equal(r.data.created, 3);
   assert.match(r.data.errors[0].errors[0], /Mobile number/);
   const phoneOf = (sid) => store.db.users.find((u) => u.sid === sid).phone;
   assert.deepEqual([phoneOf('IMP-001'), phoneOf('IMP-002'), phoneOf('IMP-004')], ['8801512345678', '8801512345679', '']);
-  assert.equal((await settled()).length, 2);
+  assert.equal(r.data.credentials, undefined, 'no passwords are made');
+  assert.equal((await settled()).length, 0);
 });
 
 test('admins are told once when the plan ends in 3 days, and again only after a new end date', async () => {

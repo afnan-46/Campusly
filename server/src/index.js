@@ -39,6 +39,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/messages', require('./routes/messages'));
 app.use('/api/insights', require('./routes/insights'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/support', require('./routes/support'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/company', require('./routes/company'));
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
@@ -79,6 +80,9 @@ function startupChecks() {
   if (!isProd()) return;
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
     console.warn('SECURITY: set JWT_SECRET to a random text of 32+ characters (login tokens are otherwise signed with a secret kept in the database).');
+  }
+  if (!require('./utils/mail').mailReady()) {
+    console.warn('SECURITY: email is not set up (BREVO_API_KEY or SMTP_*), so sign-in codes cannot be sent. Email codes are skipped at sign-in and "forgot password" cannot work until you set it up. See DEPLOY.md.');
   }
   if (String(process.env.DEMO_MODE).toLowerCase() !== 'false') {
     console.warn('SECURITY: DEMO_MODE is on, so demo accounts and their passwords are shown on the sign-in page. Set DEMO_MODE=false for real use.');

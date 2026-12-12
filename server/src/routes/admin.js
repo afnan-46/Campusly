@@ -2,27 +2,27 @@
 const express = require('express');
 const store = require('../store');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { hashPassword, passwordProblem, instAccess, toPublic } = require('../utils/users');
-const { HttpError, ah } = require('../utils/http');
+const { instAccess, toPublic } = require('../utils/users');
+const { HttpError } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instUsers, instUser, termsOf } = require('../utils/scope');
 const { ACTIVE_APPT } = require('../config/constants');
 const { isPast, fmtDate, fmtTime } = require('../utils/time');
 const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor } = require('../config/plans');
-const { tempPassword, readPayment, paymentOut } = require('../utils/company');
-const { normalisePhone, setPhone, sendSms } = require('../utils/sms');
-const bcrypt = require('bcryptjs');
+const { readPayment, paymentOut } = require('../utils/company');
+const { normalisePhone, setPhone } = require('../utils/sms');
+const { welcomeEmail } = require('../utils/welcome');
+const { DUTIES, dutyLabel, dutyHelp, dutyOffice } = require('../utils/duties');
+const { featuresOf } = require('../utils/users');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
 
 const ROLES = ['student', 'faculty', 'staff', 'admin'];
 const SID_RE = /^[A-Za-z0-9][A-Za-z0-9\-/. ]{1,23}$/;
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const clean = (v, max = 80) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, max);
 const byName = (a, b) => a.name.localeCompare(b.name);
-// Never contains the password itself: SMS texts are kept in the log.
-const tempPasswordSms = (inst) => `Campusly: a temporary password was set for your ${inst.name.slice(0, 50)} account. Get it from your admin, then choose your own.`;
 const instCourses = (req) => store.db.courses.filter((c) => c.institutionId === req.inst.id);
 
 // ---------- Overview ----------
@@ -144,7 +144,8 @@ function readPerson(req, body, role, existing) {
     }
     const codes = new Set(instCourses(req).map((c) => c.code));
     p.courses = [...new Set((Array.isArray(body.courses) ? body.courses : []).filter((c) => codes.has(c)))];
-    if (p.email && !EMAIL_RE.test(p.email)) errs.email = 'Enter a valid email, or leave it empty.';
+    // Students need an email too: their sign-in and password codes go there.
+    if (!EMAIL_RE.test(p.email)) errs.email = 'Enter a valid email. Sign-in codes go there.';
   } else {
     if (!EMAIL_RE.test(p.email)) errs.email = 'Enter a valid email. They sign in with it.';
     p.title = clean(body.title);
@@ -159,31 +160,29 @@ function readPerson(req, body, role, existing) {
     p.office = body.office;
     if (!inst.offices.includes(p.office)) errs.office = 'Choose an office.';
   }
-  if (!existing && body.password && passwordProblem(body.password)) errs.password = `${passwordProblem(body.password)} Or leave it empty to create one.`;
   if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
   return p;
 }
 
-// POST /api/admin/people  { role, name, email, password, ...role fields }
-router.post('/people', ah(async (req, res) => {
+// POST /api/admin/people  { role, name, email, ...role fields }
+// No password is made: the person chooses their own with a code sent to their email.
+router.post('/people', (req, res) => {
   const body = req.body || {};
   if (!ROLES.includes(body.role)) throw new HttpError(400, 'Choose what kind of account to add.');
   const p = readPerson(req, body, body.role);
   checkLimit(req, body.role);
-  const password = body.password || tempPassword();
   const user = {
     id: store.newId(), institutionId: req.inst.id, role: body.role, ...p, status: 'active',
-    passwordHash: await hashPassword(password), mustChangePassword: true, isDemo: false, createdAt: store.now(),
+    passwordHash: null, isDemo: false, createdAt: store.now(),
   };
   setPhone(user, user.phone || '');
   if (body.role === 'faculty') user.hours = [];
   store.db.users.push(user);
-  notify(user.id, `Welcome to Campusly at ${req.inst.name}. Your account was created by ${req.user.name}.`, '/',
-    { sms: tempPasswordSms(req.inst) });
+  notify(user.id, `Welcome to Campusly at ${req.inst.name}. Your account was created by ${req.user.name}.`, '/');
+  welcomeEmail(user, req.inst);
   store.save();
-  // The temporary password is shown once, so the admin can hand it over.
-  res.status(201).json({ person: personOut(req, user), temporaryPassword: password });
-}));
+  res.status(201).json({ person: personOut(req, user) });
+});
 
 // PATCH /api/admin/people/:id
 router.patch('/people/:id', (req, res) => {
@@ -195,21 +194,6 @@ router.patch('/people/:id', (req, res) => {
   store.save();
   res.json({ person: personOut(req, u) });
 });
-
-// POST /api/admin/people/:id/password  { password }
-router.post('/people/:id/password', ah(async (req, res) => {
-  const u = instUser(req, req.params.id);
-  if (!u) throw new HttpError(404, 'Person not found.');
-  const given = (req.body || {}).password;
-  if (given && passwordProblem(given)) throw new HttpError(400, `${passwordProblem(given)} Or leave it empty to create one.`);
-  const password = given || tempPassword();
-  u.passwordHash = await hashPassword(password);
-  u.mustChangePassword = true;
-  require('../utils/sessions').revokeAll(u.id); // the old password's sessions end
-  sendSms(u, tempPasswordSms(req.inst));
-  store.save();
-  res.json({ message: `New temporary password set for ${u.name}. They must change it when they sign in.`, temporaryPassword: password });
-}));
 
 // DELETE /api/admin/people/:id  Upcoming meetings are cancelled; reports are kept.
 router.delete('/people/:id', (req, res) => {
@@ -355,6 +339,7 @@ router.patch('/offices', (req, res) => {
   if (to.length < 2) throw new HttpError(400, 'Enter the new name.');
   if (to !== from && inst.offices.some((o) => o.toLowerCase() === to.toLowerCase())) throw new HttpError(400, 'Another office already has this name.');
   inst.offices = inst.offices.map((o) => (o === from ? to : o));
+  Object.keys(inst.duties || {}).forEach((d) => { if (inst.duties[d] === from) inst.duties[d] = to; });
   inst.categories.forEach((c) => { if (c.dept === from) c.dept = to; });
   instUsers(req, 'staff').forEach((s) => { if (s.office === from) s.office = to; });
   store.db.reports.forEach((r) => { if (r.institutionId === inst.id && r.dept === from) r.dept = to; });
@@ -370,6 +355,7 @@ router.delete('/offices', (req, res) => {
   if (inst.offices.length <= 1) throw new HttpError(400, 'Keep at least one office.');
   if (!inst.offices.includes(moveTo) || moveTo === name) throw new HttpError(400, 'Choose another office to take over its reports and staff.');
   inst.offices = inst.offices.filter((o) => o !== name);
+  Object.keys(inst.duties || {}).forEach((d) => { if (inst.duties[d] === name) inst.duties[d] = moveTo; });
   inst.categories.forEach((c) => { if (c.dept === name) c.dept = moveTo; });
   instUsers(req, 'staff').forEach((s) => { if (s.office === name) s.office = moveTo; });
   store.db.reports.forEach((r) => { if (r.institutionId === inst.id && r.dept === name) r.dept = moveTo; });
@@ -393,6 +379,9 @@ router.patch('/categories', (req, res) => {
 const settingsOut = (inst) => ({
   name: inst.name, shortName: inst.shortName, city: inst.city, type: inst.type, groups: inst.groups, locations: inst.locations,
   sms: { enabled: !!(inst.sms && inst.sms.enabled) },
+  features: featuresOf(inst),
+  offices: inst.offices,
+  duties: DUTIES.map((d) => ({ key: d, label: dutyLabel(d, inst.type), help: dutyHelp(d, inst.type), office: dutyOffice(inst, d) })),
 });
 
 // GET /api/admin/settings
@@ -411,6 +400,21 @@ router.patch('/settings', (req, res) => {
   }
   if (b.locations !== undefined) inst.locations = list(b.locations, 100);
   if (b.sms !== undefined) inst.sms = { enabled: !!b.sms && b.sms.enabled === true };
+  // Sections the admin can switch off: results, notice board, waitlist. Switching off hides them; nothing is deleted.
+  if (b.features && typeof b.features === 'object') {
+    const f = featuresOf(inst);
+    ['results', 'notices', 'waitlist'].forEach((k) => { if (typeof b.features[k] === 'boolean') f[k] = b.features[k]; });
+    inst.features = f;
+  }
+  // Which office does each extra job. Empty means the admins do it.
+  if (b.duties && typeof b.duties === 'object') {
+    inst.duties = { ...(inst.duties || {}) };
+    DUTIES.forEach((d) => {
+      if (b.duties[d] === undefined) return;
+      if (b.duties[d] && !inst.offices.includes(b.duties[d])) throw new HttpError(400, 'Choose one of your offices.');
+      inst.duties[d] = b.duties[d] || null;
+    });
+  }
   store.save();
   res.json({ settings: settingsOut(inst) });
 });
@@ -525,7 +529,8 @@ function checkImportRows(req, role, rows) {
       const g = groupOf(r.group);
       if (!g) errors.push(`${t.group} "${r.group || ''}" is not set up in your institution`);
       else r.group = g;
-      if (email && !EMAIL_RE.test(email)) errors.push('Email is not valid');
+      if (!email) errors.push('Email is missing (sign-in codes go there)');
+      else if (!EMAIL_RE.test(email)) errors.push('Email is not valid');
       let adv = null;
       if (r.advisor) {
         const a = r.advisor.toLowerCase();
@@ -553,7 +558,7 @@ function checkImportRows(req, role, rows) {
 }
 
 // POST /api/admin/people/import  { role: 'student'|'faculty', mode: 'preview'|'commit', rows: [...] }
-router.post('/people/import', express.json({ limit: '4mb' }), ah(async (req, res) => {
+router.post('/people/import', express.json({ limit: '4mb' }), (req, res) => {
   const { role, mode, rows } = req.body || {};
   if (!['student', 'faculty'].includes(role)) throw new HttpError(400, 'Choose students or teachers to import.');
   if (!limitsOut(req).canImport) throw new HttpError(403, 'Importing from Excel is part of the Standard and Premium plans. You can add people one by one, or upgrade on the Billing page.');
@@ -567,10 +572,9 @@ router.post('/people/import', express.json({ limit: '4mb' }), ah(async (req, res
   checkLimit(req, role, good.length);
   const created = [];
   for (const r of good) {
-    const password = tempPassword();
     const user = {
       id: store.newId(), institutionId: req.inst.id, role, name: r.name, email: r.email, status: 'active',
-      passwordHash: await bcrypt.hash(password, 8), mustChangePassword: true, isDemo: false, createdAt: store.now(), importedAt: store.now(),
+      passwordHash: null, isDemo: false, createdAt: store.now(), importedAt: store.now(),
     };
     if (role === 'student') {
       Object.assign(user, {
@@ -580,12 +584,12 @@ router.post('/people/import', express.json({ limit: '4mb' }), ah(async (req, res
     } else Object.assign(user, { title: r.title || 'Teacher', room: r.room || '', hours: [] });
     setPhone(user, r.phone || '');
     store.db.users.push(user);
-    sendSms(user, tempPasswordSms(req.inst));
-    created.push({ name: user.name, sid: user.sid || '', email: user.email, password });
+    welcomeEmail(user, req.inst);
+    created.push({ name: user.name, sid: user.sid || '', email: user.email });
   }
   store.save();
-  res.json({ created: created.length, skipped: checked.length - good.length, credentials: created, errors: checked.filter((r) => r.errors.length).slice(0, 500) });
-}));
+  res.json({ created: created.length, skipped: checked.length - good.length, people: created, errors: checked.filter((r) => r.errors.length).slice(0, 500) });
+});
 
 // ---------- Join codes ----------
 

@@ -20,7 +20,7 @@ router.get('/institutions', (req, res) => {
 // (report categories, offices, classes or departments, teachers for sign-up).
 router.get('/', (req, res) => {
   const inst = store.instById(req.query.institution);
-  const base = { steps: C.REPORT_STEPS, demoMode: String(process.env.DEMO_MODE).toLowerCase() !== 'false' };
+  const base = { steps: C.REPORT_STEPS, demoMode: String(process.env.DEMO_MODE).toLowerCase() !== 'false', googleClientId: process.env.GOOGLE_CLIENT_ID || null };
   if (!inst) return res.json({ ...base, institution: null });
   const advisors = store.db.users
     .filter((u) => u.institutionId === inst.id && u.role === 'faculty')

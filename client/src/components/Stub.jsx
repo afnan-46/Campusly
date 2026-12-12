@@ -5,7 +5,8 @@ import { fmtStamp, sc, STEPS } from '../lib/format';
 import Icon from './Icon';
 
 const hLabel = (h) => (h.kind === 'comment' ? 'More information from reporter' : h.kind === 'update' ? 'Message from office'
-  : h.kind === 'reassign' ? 'Moved to another office' : h.kind === 'reopen' ? 'Reopened' : h.status);
+  : h.kind === 'reassign' ? 'Moved to another office' : h.kind === 'reopen' ? 'Reopened' : h.kind === 'rating' ? 'Fix confirmed'
+  : h.kind === 'close' ? 'Closed' : h.status);
 
 export function Timeline({ history }) {
   return (
@@ -32,6 +33,7 @@ export default function Stub({ r, full, expanded, onToggle, onChanged }) {
   const { toast } = useApp();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState(false);
   const idx = STEPS.indexOf(r.status);
   const last = [...r.history].reverse().find((h) => h.note && h.kind !== 'comment');
 
@@ -56,8 +58,9 @@ export default function Stub({ r, full, expanded, onToggle, onChanged }) {
         <h3>{r.title}</h3>
         <p className="muted small">{r.location}. Sent to {r.dept} on {fmtStamp(r.createdAt)}.</p>
         <ol className="track" aria-label={`Status: ${r.status}`}>
-          {STEPS.map((s, i) => <li key={s} className={`${i < idx || r.status === 'Resolved' ? 'done' : ''} ${i === idx ? 'now' : ''}`}>{s}</li>)}
+          {STEPS.map((s, i) => <li key={s} className={`${i < idx || r.status === 'Resolved' ? 'done' : ''} ${i === idx ? 'now' : ''}`}>{r.closed && s === 'Resolved' ? 'Closed' : s}</li>)}
         </ol>
+        {r.canRate && !expanded && full && <p className="rate-nudge"><Icon name="thumbup" size={14} /> Fixed? Open the details to tell us.</p>}
         {last && <p className="latest"><b>{last.by}:</b> {last.note}</p>}
         {full && <button className="link mt-s small" onClick={onToggle} aria-expanded={expanded}>{expanded ? 'Hide details' : `Details and history (${r.history.length})`}</button>}
         {full && expanded && (
@@ -75,7 +78,28 @@ export default function Stub({ r, full, expanded, onToggle, onChanged }) {
                   post('comment', { note: text }, `Added to ${r.id}.`);
                 }}>Add to report</button>
               </>
-            ) : <button className="btn sm ghost mt-s" disabled={busy} onClick={() => post('reopen', {}, `${r.id} reopened. The office has been told.`)}>It's still not fixed</button>}
+            ) : r.canRate ? (
+              <div className="rate-box mt-s">
+                <b>Is it fixed?</b>
+                {!bad ? (
+                  <div className="inline mt-xs">
+                    <button className="btn sm" disabled={busy} onClick={() => post('rate', { good: true }, 'Thanks! The office will see it.')}><Icon name="thumbup" size={15} />Yes, fixed</button>
+                    <button className="btn sm ghost" onClick={() => setBad(true)}><Icon name="thumbdown" size={15} />Not fixed</button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="field"><label htmlFor={`b-${r.id}`}>What is still wrong?</label>
+                      <textarea id={`b-${r.id}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. the projector turns on but has no picture" /></div>
+                    <div className="inline mt-s">
+                      <button className="btn sm" disabled={busy || text.trim().length < 5} onClick={() => post('rate', { good: false, comment: text }, `${r.id} reopened. The office has been told.`)}>Reopen report</button>
+                      <button className="btn sm ghost" onClick={() => setBad(false)}>Back</button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : r.rating ? <p className="hint mt-s"><Icon name="thumbup" size={14} /> You confirmed this was fixed.</p>
+              : r.closed ? <p className="hint mt-s">Closed: {r.closed.reason}. If you disagree, talk to the office.</p>
+                : <button className="btn sm ghost mt-s" disabled={busy} onClick={() => post('reopen', {}, `${r.id} reopened. The office has been told.`)}>It's still not fixed</button>}
           </div>
         )}
       </div>

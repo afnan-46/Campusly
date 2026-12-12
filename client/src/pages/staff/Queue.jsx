@@ -44,6 +44,7 @@ function Drawer({ code, onClose, onChanged }) {
   }
 
   const next = r && STEPS[STEPS.indexOf(r.status) + 1];
+  const [why, setWhy] = useState('duplicate');
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -76,6 +77,24 @@ function Drawer({ code, onClose, onChanged }) {
                   run(() => api(`/reports/${r.id}/message`, { method: 'POST', body: { note } }), () => 'Message sent to the reporter.');
                 }}><Icon name="send" size={16} />Send message only</button>
               </div>
+              {next && (
+                <details className="close-box">
+                  <summary>Close without a fix (duplicate or not valid)</summary>
+                  <div className="field"><label htmlFor="d-why">Why?</label>
+                    <select id="d-why" value={why} onChange={(e) => setWhy(e.target.value)}>
+                      <option value="duplicate">Duplicate of another report</option>
+                      <option value="invalid">Not a valid report</option>
+                      <option value="outside">Not something we can fix</option>
+                    </select></div>
+                  <p className="hint">The message above goes to the reporter with it.</p>
+                  <button className="btn sm ghost mt-s" disabled={busy} onClick={() => {
+                    if (note.trim().length < 5) { setErr('Write a short message for the reporter first.'); document.getElementById('d-note')?.focus(); return; }
+                    run(() => api(`/reports/${r.id}/close`, { method: 'POST', body: { reason: why, note } }), (x) => `${x.id} closed.`);
+                  }}>Close report</button>
+                </details>
+              )}
+              {r.rating && <p className="hint mt-s"><Icon name="thumbup" size={14} /> The reporter confirmed it is fixed.</p>}
+              {r.closed && <p className="hint mt-s">Closed: {r.closed.reason}.</p>}
               <h3 className="mt">History</h3>
               <Timeline history={r.history} />
             </div>

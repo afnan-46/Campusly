@@ -17,7 +17,8 @@ export function HoursChips({ hours }) {
 
 // The four-step booking card. `f` is a faculty profile with `days` from the API.
 export default function Booking({ f, type, course, onRefresh }) {
-  const { toast, terms: t } = useApp();
+  const { toast, terms: t, user } = useApp();
+  const waitlistOn = !!(user.institution && user.institution.features && user.institution.features.waitlist);
   const nav = useNavigate();
   const loc = useLocation();
   const keep = loc.state || {};
@@ -40,8 +41,9 @@ export default function Booking({ f, type, course, onRefresh }) {
   const day = f.days.find((x) => x.date === date);
   const slots = day ? day.slots : [];
   useEffect(() => {
-    if (time && !slots.some((s) => s.time === time && !s.taken)) setTime(null);
-  }, [slots, time]);
+    if (time && !slots.some((s) => s.time === time && (!s.taken || waitlistOn))) setTime(null);
+  }, [slots, time, waitlistOn]);
+  const chosenFull = !!slots.find((s) => s.time === time && s.taken);
 
   async function book() {
     if (!time) return;
@@ -53,12 +55,18 @@ export default function Booking({ f, type, course, onRefresh }) {
     setBusy(true);
     setErr('');
     try {
-      await api('/appointments', { method: 'POST', body: { facultyId: f.id, type, course, date, time, mode, agenda } });
-      toast(`Request sent to ${f.name}. You'll be notified when it's confirmed.`);
+      const body = { facultyId: f.id, type, course, date, time, mode, agenda };
+      if (chosenFull) {
+        const d = await api('/appointments/waitlist', { method: 'POST', body });
+        toast(d.message);
+      } else {
+        await api('/appointments', { method: 'POST', body });
+        toast(`Request sent to ${f.name}. You'll be notified when it's confirmed.`);
+      }
       nav('/appointments', { replace: true, state: null });
     } catch (e) {
       setErr(e.message);
-      if (e.status === 409) { setTime(null); onRefresh?.(); }
+      if (e.status === 409) { if (!(e.fields && e.fields.waitlist)) setTime(null); onRefresh?.(); }
     } finally {
       setBusy(false);
     }
@@ -90,9 +98,9 @@ export default function Booking({ f, type, course, onRefresh }) {
         {slots.length ? (
           <div className="slots" role="group" aria-label="Times">
             {slots.map((s) => (
-              <button key={s.time} className="slot" aria-pressed={time === s.time} disabled={s.taken}
-                aria-label={s.taken ? `${fmtTime(s.time)}, already booked` : undefined} onClick={() => { setTime(s.time); setErr(''); }}>
-                {fmtTime(s.time)}
+              <button key={s.time} className={`slot${s.taken ? ' full' : ''}`} aria-pressed={time === s.time} disabled={s.taken && !waitlistOn}
+                aria-label={s.taken ? `${fmtTime(s.time)}, already booked${waitlistOn ? '. Choose to join the waitlist' : ''}` : undefined} onClick={() => { setTime(s.time); setErr(''); }}>
+                {fmtTime(s.time)}{s.taken && waitlistOn && <small>Full</small>}
               </button>
             ))}
           </div>
@@ -114,8 +122,8 @@ export default function Booking({ f, type, course, onRefresh }) {
       </div>
       {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}
       <div className="summary">
-        <p>{time ? <><b>{fmtDate(date)}, {fmtTime(time)}</b> with {f.name}{course ? ` for ${course}` : ''}, {mode.toLowerCase()}</> : <span className="muted">Choose a time to continue.</span>}</p>
-        <button className="btn" onClick={book} disabled={!time || busy}><Icon name="send" size={16} />{busy ? 'Sending…' : 'Send request'}</button>
+        <p>{time ? <><b>{fmtDate(date)}, {fmtTime(time)}</b> with {f.name}{course ? ` for ${course}` : ''}, {mode.toLowerCase()}{chosenFull && <><br /><span className="muted">This time is full. Join the waitlist: if it opens up, we book it for you.</span></>}</> : <span className="muted">Choose a time to continue.</span>}</p>
+        <button className="btn" onClick={book} disabled={!time || busy}><Icon name={chosenFull ? 'clock' : 'send'} size={16} />{busy ? 'Sending…' : chosenFull ? 'Join waitlist' : 'Send request'}</button>
       </div>
     </div>
   );

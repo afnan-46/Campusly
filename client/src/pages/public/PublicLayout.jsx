@@ -62,7 +62,7 @@ export default function PublicLayout() {
       <footer className="pub-foot">
         <div className="wrap">
           <span>© Campusly. Appointments and campus reports for schools, colleges and universities in Bangladesh.</span>
-          <span><Link to="/apply/status">Check application</Link><Link to="/join">Join with class code</Link><Link to="/company/login">Campusly staff</Link></span>
+          <span><Link to="/apply/status">Check application</Link><Link to="/join">Join with class code</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/company/login">Campusly staff</Link></span>
         </div>
       </footer>
     </div>

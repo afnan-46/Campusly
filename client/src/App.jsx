@@ -39,6 +39,9 @@ import Payments from './pages/company/Payments';
 import Team from './pages/company/Team';
 import Accounts from './pages/office/Accounts';
 import Holds from './pages/office/Holds';
+import Notices from './pages/shared/Notices';
+import Results from './pages/shared/Results';
+import { Privacy, Terms } from './pages/public/Legal';
 
 function RoleRoutes({ role }) {
   if (role === 'superadmin' || role === 'company') {
@@ -70,6 +73,8 @@ function RoleRoutes({ role }) {
         <Route path="/settings" element={<Settings />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/holds" element={<Holds />} />
+        <Route path="/notices" element={<Notices />} />
+        <Route path="/results" element={<Results />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     );
@@ -83,6 +88,8 @@ function RoleRoutes({ role }) {
         <Route path="/settings" element={<MySettings />} />
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/holds" element={<Holds />} />
+        <Route path="/notices" element={<Notices />} />
+        <Route path="/results" element={<Results />} />
         <Route path="*" element={<Navigate to="/queue" replace />} />
       </Route>
     );
@@ -99,6 +106,8 @@ function RoleRoutes({ role }) {
       <Route path="/reports" element={<Reports />} />
       <Route path="/reports/new" element={<ReportForm />} />
       <Route path="/settings" element={<MySettings />} />
+      <Route path="/notices" element={<Notices />} />
+      <Route path="/results" element={<Results />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   );
@@ -119,6 +128,8 @@ export default function App() {
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/apply" element={<Apply />} />
               <Route path="/apply/status" element={<ApplyStatus />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
             </Route>
             <Route path="/login" element={<Login />} />
             <Route path="/join" element={<Join />} />

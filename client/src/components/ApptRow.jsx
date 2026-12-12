@@ -6,6 +6,21 @@ import { api } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { apptLabel, DAYS, MONTHS, parseYmd, fmtTime } from '../lib/format';
 
+// A Google Calendar link for a meeting (20 minutes, campus time). Opens Google Calendar with the event filled in.
+export function calendarLink(a, t, who) {
+  const start = `${a.date.replace(/-/g, '')}T${a.time.replace(':', '')}00`;
+  const end = new Date(`${a.date}T${a.time}:00`);
+  end.setMinutes(end.getMinutes() + 20);
+  const p2 = (n) => String(n).padStart(2, '0');
+  const stop = `${end.getFullYear()}${p2(end.getMonth() + 1)}${p2(end.getDate())}T${p2(end.getHours())}${p2(end.getMinutes())}00`;
+  const other = who === 'student' ? a.facultyName : a.studentName;
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: `${apptLabel(a, t)} with ${other}`, dates: `${start}/${stop}`, ctz: 'Asia/Dhaka',
+    details: `${a.agenda || ''}\n\nBooked on Campusly.`, location: a.mode === 'Online' ? 'Online' : (a.facultyRoom || ''),
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
 // One appointment line. `who` is the viewer: 'student' or 'faculty'.
 export default function ApptRow({ a, who, onChanged }) {
   const { toast, user, terms: t } = useApp();
@@ -64,9 +79,17 @@ export default function ApptRow({ a, who, onChanged }) {
 
   let acts = null;
   let extra = null;
+  const calendar = future && (a.status === 'Pending' || a.status === 'Confirmed')
+    ? <a className="btn sm ghost" href={calendarLink(a, t, who)} target="_blank" rel="noreferrer"><Icon name="cal" size={15} />Add to Google Calendar</a> : null;
   if (who === 'student' && future && (a.status === 'Pending' || a.status === 'Confirmed')) {
-    acts = <button className="btn sm danger" disabled={busy} onClick={() => act('cancel', null, 'Appointment cancelled. The slot is open again.')}>Cancel appointment</button>;
+    acts = (
+      <div className="row">
+        {calendar}
+        <button className="btn sm danger" disabled={busy} onClick={() => act('cancel', null, 'Appointment cancelled. The slot is open again.')}>Cancel</button>
+      </div>
+    );
   }
+  if (who === 'faculty' && future && a.status === 'Confirmed') acts = calendar;
   if (who === 'student' && ['Cancelled', 'Declined', 'No-show'].includes(a.status)) {
     acts = <button className="btn sm ghost" onClick={reschedule}><Icon name="refresh" size={15} />Reschedule</button>;
   }
@@ -118,6 +141,7 @@ export default function ApptRow({ a, who, onChanged }) {
           <span><Icon name={a.mode === 'Online' ? 'video' : 'pin'} size={14} />{a.mode === 'Online' ? 'Online' : a.facultyRoom}</span>
         </p>
         <p className="stline"><Pill status={a.status} label={label} /><span>{line}</span></p>
+        {a.status === 'Confirmed' && future && <p className="hint">We remind you 10 minutes before.</p>}
         {a.agenda && <p className="agenda">{a.agenda}</p>}
         {a.note && <p className="note"><b>{who === 'student' ? a.facultyName : 'Your note'}:</b> {a.note}</p>}
         {extra}

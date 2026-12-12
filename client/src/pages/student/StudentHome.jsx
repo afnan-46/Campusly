@@ -5,13 +5,15 @@ import { Async, Empty, Pill } from '../../components/ui';
 import { useApi } from '../../lib/useApi';
 import { useApp } from '../../context/AppContext';
 import { byDT, firstName, fmtDate, fmtTime, greet, isUpcoming, apptLabel } from '../../lib/format';
+import { NoticeItem } from '../shared/Notices';
 
 // Calm home: one greeting, four clear actions, what is coming up, and your latest reports.
 export default function StudentHome() {
   const { user, terms: t } = useApp();
   const adv1 = t.advisor.toLowerCase();
   const nav = useNavigate();
-  const state = useApi({ appts: '/appointments', reps: '/reports/mine' });
+  const f = (user.institution && user.institution.features) || {};
+  const state = useApi({ appts: '/appointments', reps: '/reports/mine', notices: f.notices ? '/notices' : null });
 
   return (
     <Async state={state}>
@@ -39,6 +41,17 @@ export default function StudentHome() {
               <button className="actionbtn" onClick={() => nav('/reports/new')}><span className="ai"><Icon name="alert" size={22} /></span><span><b>Report a problem</b><small>Send it to the right office</small></span></button>
               <button className="actionbtn" onClick={() => nav('/appointments')}><span className="ai"><Icon name="clock" size={22} /></span><span><b>My appointments</b><small>{ups.length ? `${ups.length} coming up` : 'Nothing booked'}</small></span></button>
             </div>
+
+            {f.results && (
+              <button className="quick-link" onClick={() => nav('/results')}><Icon name="award" size={18} /><b>My {t.inst === 'university' ? 'grades' : 'results'}</b><Icon name="arrowr" size={16} /></button>
+            )}
+
+            {d.notices && d.notices.notices.length > 0 && (
+              <>
+                <div className="sectitle"><h2>Notices</h2>{d.notices.notices.length > 2 && <button className="link small" onClick={() => nav('/notices')}>See all</button>}</div>
+                <ul className="notice-list">{d.notices.notices.slice(0, 2).map((n) => <NoticeItem key={n.id} n={n} />)}</ul>
+              </>
+            )}
 
             <div className="sectitle"><h2>Coming up</h2>{ups.length > 3 && <button className="link small" onClick={() => nav('/appointments')}>See all</button>}</div>
             <div className="plain-list">

@@ -164,7 +164,7 @@ router.post(['/company-login', '/owner-login'], authLimiter, ah(async (req, res)
   const email = String((req.body || {}).email || '').trim().toLowerCase();
   const user = store.db.users.find((u) => (u.role === 'superadmin' || u.role === 'company') && u.email === email);
   throttle.check('company', email, user);
-  if (user && !user.passwordHash) throw new HttpError(400, 'You have not chosen a password yet. Use "Forgot password?" to get a code by email.');
+  if (user && !user.passwordHash) throw new HttpError(400, 'You have not chosen a password yet. Use "First time or forgot password?" to get a code by email.');
   if (!user || !(await (user ? checkPassword(user, (req.body || {}).password || '') : checkMissingUser((req.body || {}).password || '')))) {
     throttle.fail('company', email, user);
     throw new HttpError(401, 'That email or password is not correct.');

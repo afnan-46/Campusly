@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert as Ask, StyleSheet, View } from 'react-native';
+import { Alert as Ask, Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useApp } from '../context/AppContext';
 import { api } from '../lib/api';
@@ -7,6 +7,18 @@ import { apptLabel, fmtWhen } from '../lib/format';
 import S from '../strings';
 import { useColors } from '../theme';
 import { Btn, Field, Status, T } from './ui';
+
+// The same Google Calendar link as the website: a 20-minute event in campus time.
+function calendarLink(a, t, them) {
+  const p2 = (n) => String(n).padStart(2, '0');
+  const start = `${a.date.replace(/-/g, '')}T${a.time.replace(':', '')}00`;
+  const [h, m] = a.time.split(':').map(Number);
+  const endMin = h * 60 + m + 20;
+  const end = `${a.date.replace(/-/g, '')}T${p2(Math.floor(endMin / 60))}${p2(endMin % 60)}00`;
+  const q = [['action', 'TEMPLATE'], ['text', `${apptLabel(a, t)} with ${them}`], ['dates', `${start}/${end}`], ['ctz', 'Asia/Dhaka'],
+    ['details', a.agenda || ''], ['location', a.mode === 'Online' ? 'Online' : (a.facultyRoom || '')]].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+  return `https://calendar.google.com/calendar/render?${q}`;
+}
 
 // One appointment, with the same sentences and buttons as the website.
 export default function ApptRow({ a, last, onChanged }) {
@@ -54,6 +66,7 @@ export default function ApptRow({ a, last, onChanged }) {
       {a.agenda ? <T kind="small" color={c.text}>{a.agenda}</T> : null}
       {a.note ? <T kind="small" color={c.text}><T kind="small" bold color={c.ink}>{S.appts.note(student ? a.facultyName : S.appts.yourNote)}</T>{a.note}</T> : null}
 
+      {open && <Btn kind="ghost" icon="calendar" title={S.calendar} onPress={() => Linking.openURL(calendarLink(a, t, them)).catch(() => {})} style={s.gap} />}
       {student && open && <Btn kind="danger" title={S.appts.cancel} busy={busy} onPress={cancel} style={s.gap} />}
       {student && ['Cancelled', 'Declined', 'No-show'].includes(a.status) && <Btn kind="ghost" title={S.appts.reschedule} onPress={again} style={s.gap} />}
 

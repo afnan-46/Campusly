@@ -23,6 +23,18 @@ export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 export const setConnectionHandler = (fn) => { onConnection = fn; };
 export const fileUrl = (path) => `${server}${path}`;
 
+// A random key for this phone, so admins and new accounts are asked for an email code only on new devices.
+let device = null;
+export async function deviceKey() {
+  if (device) return device;
+  device = await readJson('campusly-device');
+  if (!device || String(device).length < 20) {
+    device = `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+    await saveJson('campusly-device', device);
+  }
+  return device;
+}
+
 export class ApiError extends Error {
   constructor(status, message, fields) {
     super(message);

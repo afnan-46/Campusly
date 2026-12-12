@@ -1,6 +1,6 @@
 # Campusly
 
-Appointments and campus reports for **schools, colleges and universities** in Bangladesh.
+Appointments, campus reports, messages, notices and results for **schools, colleges and universities** in Bangladesh.
 Campusly is sold to institutions as a monthly subscription. Students and teachers always use it free.
 
 **Live demo:** https://campusly-g2jx.onrender.com (free hosting: the first visit after a quiet period takes about a minute to wake up).
@@ -19,7 +19,9 @@ Demo accounts are listed [below](#demo-accounts).
 | Sign in (type your ID or email, Campusly finds your institution) | Everyone | `/login` |
 | Join with a class code | New students | `/join` |
 | Company portal: applications, institutions, payments, revenue, team | Campusly owner and office staff | `/company` |
-| Institution admin: people, Excel/CSV import, join codes, sign-up approvals, billing | School / college / university admin | after sign-in |
+| Institution admin: people, Excel/CSV import, join codes, sign-up approvals, billing, sections on/off, who does what | School / college / university admin | after sign-in |
+| Account support, message holds, results publishing | The office the admin chooses for each job | after sign-in |
+| Results: exams (schools, colleges) or semester grades, CGPA and degree progress (universities) | Students, teachers, results office | after sign-in, if switched on |
 | Student, teacher and office staff screens | Institution members | after sign-in |
 | Phone app | Students, teachers and office staff | [mobile/README.md](mobile/README.md) |
 
@@ -76,34 +78,70 @@ added at server start while `DEMO_MODE` is on; real institutions are never touch
 Each browser window has its own sign-in: a new window starts signed out, and two windows can use two different accounts.
 
 The **Campusly owner and office staff** accounts are not demo accounts and their passwords are never published.
-On the first start the server prints a random owner password once in its log (or set `OWNER_PASSWORD` and
-`COMPANY_PASSWORD` in `server/.env` before the first start). Sign in at **Campusly staff login** and change it
-in **My account**.
+Set `OWNER_EMAIL` (and optionally `OWNER_PASSWORD`) in `server/.env` before the first start. Without a password, the owner
+opens **Campusly staff login**, enters the email, and chooses **First time or forgot password?** to get a code by email.
+
+The demo also has: an **Exam Controller** at EWU (`exam@ewubd.edu`, password `staff123`) with grades to publish,
+published exams for **Class 8 at Sunrise High School** (results office: `headoffice@sunrise.edu.bd`), notices,
+and two students for **account support** to help (one blocked, one who asked for help).
+
+### Sign-in and passwords (no temporary passwords)
+
+Nobody ever makes or hands over a password. When the admin adds a person (or imports them from Excel),
+the person gets a welcome email and chooses their own password:
+
+1. Open **Sign in** and type your ID or email.
+2. Choose **First time or forgot password?**
+3. A **6-digit code** goes to your email (works for 10 minutes, 5 tries). Enter it and choose a password.
+
+The same steps work for a forgotten password. Email codes are also asked:
+
+* once for everyone, the first time they sign in (this proves the email is theirs), and
+* for **admins and the Campusly team on every new device** (a device is remembered for 60 days).
+
+Students who sign up with a class code, and institutions that apply, confirm their email with a code too.
+**Sign in with Google** appears when `GOOGLE_CLIENT_ID` is set. Demo accounts skip codes while `DEMO_MODE` is on.
+
+**Account problems are handled by the institution, not by Campusly.** The admin chooses an **Account support**
+office in **Settings → Who does what**. That office (or the admins) can email a password code, unlock a locked
+account, unblock a blocked student after reading the reason, change an email after checking the person's ID face to face,
+and sign an account out of every device. They never see a password, cannot touch admin accounts, and every action
+is kept in **History**. Only an institution admin who cannot get in at all is helped by Campusly
+(**Institutions → Email a password code**).
 
 ### Message rules
 
 Campusly messages are for study and campus matters, not social media.
 
 * **No links and no offensive words** (English, Bangla and Banglish). Such a message is never delivered.
-  A **student** who sends one is **blocked** and signed out, and the admins are told. The admin sees
-  "Blocked" and the reason in **People** and can **Unblock**. Teachers and staff are stopped, not blocked.
-* **Students** can message their advisor and course teachers. To another **student** in the same
-  department/class or course they can send **one emergency message a month**.
-* Anyone can **Report** a message they received; the admins get it with the text.
-* At most 30 messages in 10 minutes per person.
+  A **student** who sends one is **blocked** and signed out, and account support is told.
+  Teachers and staff are stopped, not blocked.
+* **Students cannot message other students.** They can message their advisor (class teacher at schools and colleges)
+  and their course teachers.
+* A student can send a teacher **3 messages without a reply**, then waits until the teacher answers.
+* A teacher can put a student's messages **on hold with a reason**. The reason goes to the office chosen for
+  **Message holds** (or the admins), which can lift it; the teacher can lift it too.
+* Anyone can **Report** a message they received. At most 30 messages in 10 minutes per person.
 
-### Forgot password
+### Results
 
-There is no email service, so **Forgot password?** on the sign-in page asks the person who can help:
+Switch it on in **Settings → Sections** (it starts off for new institutions; switching off hides it and deletes nothing).
 
-| Who forgot | Who is told | Where they reset it |
-|---|---|---|
-| Student, teacher, office staff | The institution's admins | **People → Password** |
-| Institution admin | The Campusly owner | **Institutions → (institution) → Reset password** |
-| Campusly office staff | The Campusly owner | **Team → Reset password** |
+* **Schools and colleges:** the results office creates an exam for a class with any name (Class Test 1, Half Yearly, Test Exam),
+  teachers enter marks for their own subjects by hand or from Excel, and the results office **publishes the class**.
+  Students see marks, grades (board scale by default), GPA and a progress chart.
+* **Universities:** teachers enter grades for their courses each semester; the **Exam Controller** publishes them.
+  Students see GPA per semester, CGPA, credits done and left, and a degree checklist.
+  Grades from the university's own system can be imported: export Excel/CSV, upload, **match the columns once**.
+* Every Excel upload has an **empty template**, a **filled example**, short instructions and a **check before saving**.
+* Nothing is visible before publishing. Changing published results needs a reason and is logged.
 
-They give the person a temporary password, and the person chooses their own at the next sign-in.
-Every old session of that account ends when the password is reset.
+### Also new for students
+
+Add a meeting to **Google Calendar**, a **reminder 10 minutes before** a meeting (and an SMS if turned on),
+a **waitlist** for full time slots, **rate a fix** (thumbs down reopens the report), and a **notice board** on the home page.
+Fair use: at most 5 upcoming meetings (2 with one teacher), 3 missed meetings in a month pause booking for a week,
+and at most 10 reports a day.
 
 | Who | Sign in with | Password |
 |-----|--------------|----------|
@@ -135,12 +173,10 @@ To publish new code: push to GitHub, then in Render open the **campusly** servic
 ## How subscriptions work
 
 1. An institution applies on the public site (trial or paid with a TrxID).
-2. The Campusly team approves it in the company portal. This creates the institution and its
-   admin, and shows a temporary password once. The admin gets in either way:
-   * **Set their own password:** open **Check application** and enter the application number, email and the
-     mobile number used to apply. An approved application then shows a "Set your admin password" form.
-     This works once, within 14 days of approval.
-   * **Temporary password:** the Campusly team sends it by phone or email. The admin must change it at first sign-in.
+2. The applicant confirms their email with a code while applying. The Campusly team approves the application in the
+   company portal, which creates the institution and its admin. No password is made: the admin opens **Sign in**,
+   enters the email, chooses **First time or forgot password?** and sets a password with an email code.
+   **Check application** shows these steps once the application is approved.
 3. Renewals are sent by the admin from **Billing** with a TrxID. The company team verifies them in **Payments**.
 4. When a plan ends or is suspended, the institution is **paused**: students and teachers see a neutral
    "access paused, please contact your administrator" notice. Only the admin can open Billing to renew.
@@ -196,13 +232,13 @@ What exists and how to try it: [mobile/NEARBY.md](mobile/NEARBY.md).
 ## What is tested and what is not
 
 Checked on 3 December 2026 on one Windows computer, with temporary test databases.
-Updated on 9 December 2026 after the security work and the first live deploy.
+Updated on 9 December 2026 after the security work and the first live deploy, and on 12 December 2026 after email codes, account support, results and the UI review.
 
 **Tested, passed**
 
 | What | Result |
 |---|---|
-| Server tests for SMS, Messages, campus-server mode, security and sessions: `npm test --prefix server` | 48 of 48 |
+| Server tests for SMS, messages and message rules, email codes, account support, results, notices, waitlist, reminders, campus-server mode, security and sessions: `npm test --prefix server` | 70 of 70 (12 December 2026) |
 | Live deploy on Render with MongoDB Atlas: site opens, admin sign-in works | OK |
 | Client build: `npm run build` | No errors |
 | Website in a desktop browser (Edge) | 19 of 19 |

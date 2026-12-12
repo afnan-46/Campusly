@@ -26,6 +26,8 @@ function Pages() {
           <Stack.Screen name="message/[id]" />
           <Stack.Screen name="message-new" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="results" />
+          <Stack.Screen name="notices" />
           <Stack.Screen name="account" />
           <Stack.Screen name="password" />
           <Stack.Screen name="server" />

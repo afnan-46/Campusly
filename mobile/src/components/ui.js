@@ -132,10 +132,11 @@ export function Choice({ options, value, onChange, label }) {
 export function Alert({ text, tone = 'bad' }) {
   const c = useColors();
   if (!text) return null;
-  const color = tone === 'warn' ? c.butterInk : c.bad;
+  const color = tone === 'warn' ? c.butterInk : tone === 'ok' ? (c.mintInk || c.ok) : c.bad;
+  const bg = tone === 'warn' ? c.butter : tone === 'ok' ? (c.mint || c.soft) : c.accentSoft;
   return (
-    <View accessibilityRole="alert" style={[st.alert, { backgroundColor: tone === 'warn' ? c.butter : c.accentSoft }]}>
-      <Icon name="info" size={18} color={color} /><T color={color} style={st.grow}>{text}</T>
+    <View accessibilityRole={tone === 'ok' ? 'text' : 'alert'} style={[st.alert, { backgroundColor: bg }]}>
+      <Icon name={tone === 'ok' ? 'check' : 'info'} size={18} color={color} /><T color={color} style={st.grow}>{text}</T>
     </View>
   );
 }

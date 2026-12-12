@@ -60,7 +60,7 @@ function Details({ r, staff, onChanged }) {
       await onChanged();
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
-  const withText = (path, empty, done) => () => { if (text.trim()) post(path, { note: text }, done); else setErr(empty); };
+  const withText = (path, empty, done, body) => () => { if (text.trim()) post(path, body || { note: text }, done); else setErr(empty); };
 
   const next = STEPS[STEPS.indexOf(r.status) + 1];
   const facts = [[R.type, r.category], [R.where, r.location], [R.office, r.dept], [R.priority, S.reportForm.priorities[r.priority] || r.priority],
@@ -89,7 +89,17 @@ function Details({ r, staff, onChanged }) {
           <Btn kind="ghost" title={R.addButton} busy={busy} onPress={withText('comment', R.addEmpty, (x) => R.added(x.id))} />
         </>
       )}
-      {!staff && r.status === 'Resolved' && (
+      {!staff && r.canRate && (
+        <>
+          <T kind="h2">{S.rate.title}</T>
+          <Field label={S.rate.wrong} placeholder={S.rate.wrongHint} multiline value={text} onChangeText={setText} />
+          <Alert text={err} />
+          <Btn icon="thumbs-up" title={S.rate.yes} busy={busy} onPress={() => post('rate', { good: true }, () => S.rate.thanks)} />
+          <Btn kind="ghost" icon="thumbs-down" title={S.rate.no} busy={busy} onPress={withText('rate', S.rate.wrongEmpty, (x) => R.reopened(x.id), { good: false, comment: text })} />
+        </>
+      )}
+      {!staff && r.status === 'Resolved' && !r.canRate && r.closed && <T kind="small">{S.rate.closed(r.closed.reason)}</T>}
+      {!staff && r.status === 'Resolved' && !r.canRate && !r.closed && !r.rating && (
         <>
           <Alert text={err} />
           <Btn kind="ghost" title={R.reopen} busy={busy} onPress={() => post('reopen', {}, (x) => R.reopened(x.id))} />

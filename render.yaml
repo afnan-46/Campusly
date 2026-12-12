@@ -17,3 +17,11 @@ services:
         value: "true"          # set to "false" before real customers use it
       - key: SMS_PROVIDER
         value: simulated
+      - key: BREVO_API_KEY
+        sync: false            # email for sign-in codes (see DEPLOY.md, step 3)
+      - key: MAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false            # optional: Sign in with Google
+      - key: OWNER_EMAIL
+        sync: false

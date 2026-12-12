@@ -95,16 +95,16 @@ router.post('/login', authLimiter, ah(async (req, res) => {
   const t = TERMS[inst.type];
   const id = String(identifier || '').trim().toLowerCase();
   if (!id || !password) throw new HttpError(400, 'Enter your ID or email and your password.');
-  throttle.check(inst.id, id);
   const user = findMember(inst, id);
+  throttle.check(inst.id, id, user);
   if (user && !user.passwordHash) {
     throw new HttpError(400, 'You have not chosen a password yet. Use "First time or forgot password?" to get a code by email.');
   }
   if (!user || !(await (user ? checkPassword(user, password) : checkMissingUser(password)))) {
-    throttle.fail(inst.id, id);
+    throttle.fail(inst.id, id, user);
     throw new HttpError(401, `That password is not correct for ${inst.name}.`);
   }
-  throttle.clear(inst.id, id);
+  throttle.clear(inst.id, id, user);
   statusCheck(user, inst);
   if (role && user.role !== role) {
     throw new HttpError(400, `This is ${user.role === 'admin' ? 'an' : 'a'} ${roleLabel(user.role, t).toLowerCase()} account.`);
@@ -163,13 +163,13 @@ router.post('/otp/verify', authLimiter, ah(async (req, res) => {
 router.post(['/company-login', '/owner-login'], authLimiter, ah(async (req, res) => {
   const email = String((req.body || {}).email || '').trim().toLowerCase();
   const user = store.db.users.find((u) => (u.role === 'superadmin' || u.role === 'company') && u.email === email);
-  throttle.check('company', email);
+  throttle.check('company', email, user);
   if (user && !user.passwordHash) throw new HttpError(400, 'You have not chosen a password yet. Use "Forgot password?" to get a code by email.');
   if (!user || !(await (user ? checkPassword(user, (req.body || {}).password || '') : checkMissingUser((req.body || {}).password || '')))) {
-    throttle.fail('company', email);
+    throttle.fail('company', email, user);
     throw new HttpError(401, 'That email or password is not correct.');
   }
-  throttle.clear('company', email);
+  throttle.clear('company', email, user);
   await finishSignIn(req, res, user);
 }));
 
@@ -276,7 +276,7 @@ router.post('/code/reset', codeLimiter, ah(async (req, res) => {
   user.passwordSetAt = store.now();
   sessions.revokeAll(user.id); // any old sign-ins end
   devices.trust(user, body.deviceKey, req); // this device just proved the email
-  throttle.clear(user.institutionId || 'company', (user.email || '').toLowerCase());
+  throttle.clear(user.institutionId || 'company', (user.email || '').toLowerCase(), user);
   if (user.sid) throttle.clear(user.institutionId, user.sid.toLowerCase());
   store.save();
   res.json({ token: signToken(user, req), user: toPublic(user), message: 'Your password is saved.' });

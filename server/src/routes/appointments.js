@@ -6,6 +6,27 @@ const { HttpError } = require('../utils/http');
 const { isPast, slotsFor, workDays, fmtDate, fmtTime } = require('../utils/time');
 const { ACTIVE_APPT } = require('../config/constants');
 const { instUser, termsOf } = require('../utils/scope');
+const { featuresOf } = require('../utils/users');
+
+// Fair use: a student holds at most MAX_UPCOMING bookings, and at most MAX_PER_TEACHER with one teacher.
+// Three no-shows in 30 days pause booking for a week.
+const MAX_UPCOMING = 5;
+const MAX_PER_TEACHER = 2;
+const NO_SHOW_LIMIT = 3;
+const upcomingOf = (studentId) => store.db.appointments.filter((a) => a.studentId === studentId && ACTIVE_APPT.includes(a.status) && !isPast(a.date, a.time));
+function bookingBlock(u, f) {
+  const up = upcomingOf(u.id);
+  if (up.length >= MAX_UPCOMING) return `You already have ${MAX_UPCOMING} upcoming meetings. Cancel one you do not need, or wait until one is over.`;
+  if (f && up.filter((a) => a.facultyId === f.id).length >= MAX_PER_TEACHER) return `You already have ${MAX_PER_TEACHER} upcoming meetings with ${f.name}. Wait until one is over.`;
+  const monthAgo = Date.now() - 30 * 86400e3;
+  const missed = store.db.appointments.filter((a) => a.studentId === u.id && a.status === 'No-show' && new Date(`${a.date}T${a.time}`).getTime() > monthAgo)
+    .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  if (missed.length >= NO_SHOW_LIMIT) {
+    const until = new Date(new Date(`${missed[0].date}T${missed[0].time}`).getTime() + 7 * 86400e3);
+    if (until > new Date()) return `You missed ${missed.length} meetings this month without cancelling, so booking is paused until ${fmtDate(until.toISOString().slice(0, 10))}.`;
+  }
+  return '';
+}
 
 const router = express.Router();
 router.use(requireAuth);
@@ -42,8 +63,8 @@ router.get('/', requireRole('student', 'faculty'), (req, res) => {
   res.json({ appointments: list.map(serialize) });
 });
 
-// POST /api/appointments  { facultyId, type, course, date, time, mode, agenda }
-router.post('/', requireRole('student'), (req, res) => {
+// Checks a booking request. Returns the teacher and the course code, or throws.
+function checkRequest(req) {
   const u = req.user;
   const { db } = store;
   const { facultyId, type, course = null, date, time, mode = 'In person', agenda = '' } = req.body || {};
@@ -71,10 +92,21 @@ router.post('/', requireRole('student'), (req, res) => {
   if (!workDays().includes(date) || !slotsFor(f.hours, date).includes(time) || isPast(date, time)) {
     throw new HttpError(409, 'That slot is no longer available. Pick another time.');
   }
+  const block = bookingBlock(u, f);
+  if (block) throw new HttpError(429, block);
+  return { f, t, courseCode, type, date, time, mode, agenda };
+}
+
+// POST /api/appointments  { facultyId, type, course, date, time, mode, agenda }
+router.post('/', requireRole('student'), (req, res) => {
+  const u = req.user;
+  const { db } = store;
+  const { f, t, courseCode, type, date, time, mode, agenda } = checkRequest(req);
   // Node handles one request at a time here (no waiting between the check and the save),
   // so two students can never both get the same slot.
   if (db.appointments.some((a) => a.facultyId === f.id && a.date === date && a.time === time && ACTIVE_APPT.includes(a.status))) {
-    throw new HttpError(409, 'Someone just booked that slot. Pick another time.');
+    const wl = featuresOf(req.inst).waitlist;
+    throw new HttpError(409, wl ? 'Someone just booked that slot. You can join the waitlist for it, or pick another time.' : 'Someone just booked that slot. Pick another time.', wl ? { waitlist: 'yes' } : undefined);
   }
   const a = {
     id: store.newId(), institutionId: u.institutionId, studentId: u.id, facultyId: f.id, type, course: courseCode, date, time, mode,
@@ -86,6 +118,73 @@ router.post('/', requireRole('student'), (req, res) => {
   res.status(201).json({ appointment: serialize(a) });
 });
 
+// ---------- Waitlist ----------
+// When a slot is full, a student can wait for it. If the booking is cancelled or declined,
+// the first student waiting gets it as a request, and both are told.
+const MAX_WAITING = 3;
+const waitOut = (w) => {
+  const f = store.userById(w.facultyId) || {};
+  return { id: w.id, facultyId: w.facultyId, facultyName: f.name || 'Removed account', type: w.type, course: w.course, date: w.date, time: w.time, createdAt: w.createdAt };
+};
+
+// POST /api/appointments/waitlist  { facultyId, type, course, date, time, mode, agenda }
+router.post('/waitlist', requireRole('student'), (req, res) => {
+  if (!featuresOf(req.inst).waitlist) throw new HttpError(403, 'The waitlist is switched off at your institution.');
+  const u = req.user;
+  const { f, courseCode, type, date, time, mode, agenda } = checkRequest(req);
+  const { db } = store;
+  if (!db.appointments.some((a) => a.facultyId === f.id && a.date === date && a.time === time && ACTIVE_APPT.includes(a.status))) {
+    throw new HttpError(409, 'This slot is free now. Book it instead.');
+  }
+  const mine = db.waitlist.filter((w) => w.studentId === u.id && !isPast(w.date, w.time));
+  if (mine.some((w) => w.facultyId === f.id && w.date === date && w.time === time)) throw new HttpError(400, 'You are already waiting for this slot.');
+  if (mine.length >= MAX_WAITING) throw new HttpError(429, `You can wait for up to ${MAX_WAITING} slots at a time.`);
+  const w = {
+    id: store.newId(), institutionId: u.institutionId, studentId: u.id, facultyId: f.id, type, course: courseCode, date, time, mode,
+    agenda: String(agenda).trim().slice(0, 600), createdAt: store.now(),
+  };
+  db.waitlist.push(w);
+  store.save();
+  const place = db.waitlist.filter((x) => x.facultyId === f.id && x.date === date && x.time === time).length;
+  res.status(201).json({ waiting: waitOut(w), place, message: `You are number ${place} on the waitlist for ${fmtDate(date)} at ${fmtTime(time)}. If it opens up, we book it for you and tell you.` });
+});
+
+// GET /api/appointments/waitlist  Slots I am waiting for.
+router.get('/waitlist', requireRole('student'), (req, res) => {
+  const list = store.db.waitlist.filter((w) => w.studentId === req.user.id && !isPast(w.date, w.time)).sort(sortDT);
+  res.json({ waiting: list.map(waitOut) });
+});
+
+// DELETE /api/appointments/waitlist/:id
+router.delete('/waitlist/:id', requireRole('student'), (req, res) => {
+  const w = store.db.waitlist.find((x) => x.id === req.params.id && x.studentId === req.user.id);
+  if (!w) throw new HttpError(404, 'Not found.');
+  store.db.waitlist = store.db.waitlist.filter((x) => x !== w);
+  store.save();
+  res.json({ ok: true });
+});
+
+// A slot opened up: give it to the first student still waiting who may book it.
+function fillFromWaitlist(inst, a) {
+  const { db } = store;
+  if (!featuresOf(inst).waitlist || isPast(a.date, a.time)) return;
+  const queue = db.waitlist.filter((w) => w.facultyId === a.facultyId && w.date === a.date && w.time === a.time).sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+  for (const w of queue) {
+    db.waitlist = db.waitlist.filter((x) => x !== w);
+    const s = store.userById(w.studentId);
+    if (!s || (s.status || 'active') !== 'active' || bookingBlock(s, store.userById(w.facultyId))) continue;
+    const b = {
+      id: store.newId(), institutionId: a.institutionId, studentId: s.id, facultyId: w.facultyId, type: w.type, course: w.course, date: w.date, time: w.time,
+      mode: w.mode, agenda: w.agenda, status: 'Pending', note: '', createdAt: store.now(), fromWaitlist: true,
+    };
+    db.appointments.push(b);
+    notify(s.id, `Good news: the slot you waited for (${fmtDate(b.date)} at ${fmtTime(b.time)}) opened up. We sent your request.`, '/appointments',
+      { sms: `Campusly: the slot you waited for on ${fmtDate(b.date)} at ${fmtTime(b.time)} opened up. Your request was sent.` });
+    notify(b.facultyId, `${s.name} got the ${fmtDate(b.date)} ${fmtTime(b.time)} slot from the waitlist. Please confirm or decline.`, '/');
+    return;
+  }
+}
+
 // PATCH /api/appointments/:id/cancel  Student cancels an upcoming booking.
 router.patch('/:id/cancel', requireRole('student'), (req, res) => {
   const a = loadOwned(req, 'studentId');
@@ -93,6 +192,7 @@ router.patch('/:id/cancel', requireRole('student'), (req, res) => {
   a.status = 'Cancelled';
   notify(a.facultyId, `${req.user.name} cancelled the ${what(a, req.inst)} on ${fmtDate(a.date)} at ${fmtTime(a.time)}.`, '/schedule',
     { sms: smsAbout(req.user.name, 'cancelled', a) });
+  fillFromWaitlist(req.inst, a);
   store.save();
   res.json({ appointment: serialize(a) });
 });
@@ -121,6 +221,7 @@ router.patch('/:id/decline', requireRole('faculty'), (req, res) => {
   const a = facultyAction(req, ['Pending'], 'future', (x) => { x.status = 'Declined'; x.note = noteOf(req); });
   notify(a.studentId, `${facultyName(a)} declined your request for ${fmtDate(a.date)}${a.note ? `: ${a.note}` : '. Please pick another time.'}`, '/appointments?tab=past',
     { sms: smsAbout(facultyName(a), 'declined', a) });
+  fillFromWaitlist(req.inst, a);
   store.save();
   res.json({ appointment: serialize(a) });
 });

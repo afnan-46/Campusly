@@ -27,7 +27,7 @@ app.use('/uploads', (req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox"); // a photo can never run as a page
   res.setHeader('X-Content-Type-Options', 'nosniff');
   next();
-}, express.static(UPLOAD_DIR, { maxAge: '7d', dotfiles: 'deny', index: false }));
+}, require('./utils/files').guard, express.static(UPLOAD_DIR, { dotfiles: 'deny', index: false }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 app.use('/api/meta', require('./routes/meta'));
@@ -40,6 +40,8 @@ app.use('/api/messages', require('./routes/messages'));
 app.use('/api/insights', require('./routes/insights'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api/support', require('./routes/support'));
+app.use('/api/notices', require('./routes/notices'));
+app.use('/api/results', require('./routes/results'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/company', require('./routes/company'));
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));
@@ -108,6 +110,7 @@ async function start() {
   closeInterrupted();
   warnExpiringPlans();
   setInterval(warnExpiringPlans, 60 * 60 * 1000);
+  require('./utils/reminders').startReminders();
   sessions.purge();
   setInterval(sessions.purge, 60 * 60 * 1000).unref();
   startupChecks();

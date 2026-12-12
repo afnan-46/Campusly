@@ -230,7 +230,7 @@ function courseOut(req, c) {
   const f = c.facultyId ? instUser(req, c.facultyId) : null;
   const students = instUsers(req, 'student').filter((s) => (s.courses || []).includes(c.code));
   return {
-    code: c.code, title: c.title, section: c.section, facultyId: f ? f.id : null, facultyName: f ? f.name : null,
+    code: c.code, title: c.title, section: c.section, credits: c.credits || 3, facultyId: f ? f.id : null, facultyName: f ? f.name : null,
     studentIds: students.map((s) => s.id), studentCount: students.length,
   };
 }
@@ -239,6 +239,12 @@ function readCourse(req, body, existing) {
   const errs = {};
   const t = termsOf(req.inst);
   const out = { title: clean(body.title, 90), section: clean(body.section, 20) };
+  // Credits are used for GPA at universities (3 when not given).
+  if (body.credits !== undefined && body.credits !== '') {
+    const cr = Number(body.credits);
+    if (!(cr > 0 && cr <= 12)) errs.credits = 'Credits must be between 0.5 and 12.';
+    else out.credits = cr;
+  }
   if (!existing) {
     out.code = clean(body.code, 16).toUpperCase().replace(/\s+/g, '');
     if (!/^[A-Z0-9][A-Z0-9-]{1,15}$/.test(out.code)) errs.code = 'Use a short code with letters, numbers or dashes, e.g. MATH-8.';
@@ -604,7 +610,8 @@ function newCode(inst) {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (;;) {
     let c = '';
-    for (let i = 0; i < 6; i += 1) c += letters[Math.floor(Math.random() * letters.length)];
+    // 8 characters from 32: about a trillion codes, so guessing one is not practical (and the lookup is rate limited).
+    for (let i = 0; i < 8; i += 1) c += letters[require('crypto').randomInt(letters.length)];
     if (!store.db.joinCodes.some((j) => j.code === c)) return c;
   }
 }

@@ -7,6 +7,11 @@ const { notify, notifyOffice } = require('../utils/notify');
 const { isAdmin } = require('../utils/users');
 const { HttpError } = require('../utils/http');
 const { REPORT_STEPS, PRIORITIES } = require('../config/constants');
+const files = require('../utils/files');
+const { featuresOf } = require('../utils/users');
+
+const REPORTS_PER_DAY = 10; // one person cannot flood an office
+const CLOSE_REASONS = { duplicate: 'Duplicate of another report', invalid: 'Not a valid report', outside: 'Not something the institution can fix' };
 
 const router = express.Router();
 router.use(requireAuth);
@@ -22,7 +27,10 @@ function serialize(r, viewer) {
   return {
     id: r.code, title: r.title, category: r.category, location: r.location, description: r.description,
     priority: r.priority, anonymous: r.anonymous, reporterName: r.anonymous && !mine ? 'Anonymous' : r.reporterName,
-    mine, dept: r.dept, photo: r.photo || null, status: r.status, createdAt: r.createdAt, history: r.history,
+    mine, dept: r.dept, photo: r.photo ? { ...r.photo, url: files.signedUrl(r.photo.url) } : null, status: r.status, createdAt: r.createdAt, history: r.history,
+    closed: r.outcome === 'closed' ? { reason: r.closeReason } : null,
+    rating: r.rating ? { good: r.rating.good, at: r.rating.at } : null,
+    canRate: mine && r.status === 'Resolved' && r.outcome !== 'closed' && !r.rating,
   };
 }
 
@@ -71,6 +79,11 @@ router.post('/', requireRole('student', 'faculty'), (req, res, next) => uploadPh
     throw new HttpError(400, 'Please fix the highlighted fields.', errs);
   }
   const { db } = store;
+  const dayAgo = new Date(Date.now() - 86400e3).toISOString();
+  if (db.reports.filter((x) => x.reporterId === u.id && x.createdAt > dayAgo).length >= REPORTS_PER_DAY) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    throw new HttpError(429, `You can send up to ${REPORTS_PER_DAY} reports a day. If it is urgent, go to the office in person.`);
+  }
   const anonymous = b.anonymous === true || b.anonymous === 'true';
   const priority = PRIORITIES.includes(b.priority) ? b.priority : 'Normal';
   inst.reportCounter = (inst.reportCounter || 1000) + 1;
@@ -91,6 +104,7 @@ router.post('/', requireRole('student', 'faculty'), (req, res, next) => uploadPh
   };
   addHistory(r, 'Submitted', '', anonymous ? 'Anonymous' : u.name);
   db.reports.push(r);
+  if (req.file) files.keep(req.file.path);
   notifyOffice(inst.id, cat.dept, `${priority === 'Urgent' ? 'Urgent report' : 'New report'} ${r.code}: ${r.title}.`);
   store.save();
   res.status(201).json({ report: serialize(r, u) });
@@ -113,6 +127,8 @@ router.post('/:code/reopen', requireRole('student', 'faculty'), (req, res) => {
   const r = loadForReporter(req);
   if (r.status !== 'Resolved') throw new HttpError(400, 'Only resolved reports can be reopened.');
   r.status = 'Acknowledged';
+  delete r.outcome;
+  delete r.closeReason;
   addHistory(r, 'Acknowledged', 'Reporter says the problem is not fixed yet.', r.anonymous ? 'Anonymous' : req.user.name, 'reopen');
   notifyOffice(r.institutionId, r.dept, `${r.code} was reopened by the reporter.`);
   store.save();
@@ -195,6 +211,44 @@ router.patch('/:code/dept', requireRole('staff', 'admin'), (req, res) => {
   notifyOffice(r.institutionId, dept, `${r.code} was moved to your office: ${r.title}.`);
   store.save();
   res.json({ report: serialize(r, req.user), stillVisible: canStaffSee(req.user, r) });
+});
+
+// POST /api/reports/:code/rate  { good, comment }  The reporter says whether the fix worked. A thumbs down reopens it.
+router.post('/:code/rate', requireRole('student', 'faculty'), (req, res) => {
+  const r = loadForReporter(req);
+  if (r.status !== 'Resolved' || r.outcome === 'closed') throw new HttpError(400, 'You can rate a report once it is fixed.');
+  if (r.rating) throw new HttpError(400, 'You already rated this fix.');
+  const good = (req.body || {}).good === true;
+  const comment = String((req.body || {}).comment || '').trim().slice(0, 300);
+  if (!good && comment.length < 5) throw new HttpError(400, 'Please fix the highlighted fields.', { comment: 'Tell the office what is still wrong.' });
+  const by = r.anonymous ? 'Anonymous' : req.user.name;
+  if (good) {
+    r.rating = { good, comment, at: store.now() };
+    addHistory(r, r.status, comment ? `Thanks: ${comment}` : 'The reporter says it is fixed.', by, 'rating');
+  } else {
+    r.status = 'Acknowledged';
+    addHistory(r, 'Acknowledged', `Not fixed: ${comment}`, by, 'reopen');
+    notifyOffice(r.institutionId, r.dept, `${r.code} is not fixed, says the reporter: ${comment}`);
+  }
+  store.save();
+  res.json({ report: serialize(r, req.user) });
+});
+
+// POST /api/reports/:code/close  { reason: duplicate|invalid|outside, note }  Staff close a report that needs no fix.
+router.post('/:code/close', requireRole('staff', 'admin'), (req, res) => {
+  const r = loadForStaff(req);
+  if (r.status === 'Resolved') throw new HttpError(400, 'This report is already closed.');
+  const reason = CLOSE_REASONS[(req.body || {}).reason];
+  if (!reason) throw new HttpError(400, 'Choose why you are closing it.');
+  const note = noteOf(req);
+  if (note.length < 5) throw new HttpError(400, 'Please fix the highlighted fields.', { note: 'Explain it in a short sentence. The reporter sees it.' });
+  r.status = 'Resolved';
+  r.outcome = 'closed';
+  r.closeReason = reason;
+  addHistory(r, 'Resolved', `Closed: ${reason}. ${note}`, r.dept, 'close');
+  notify(r.reporterId, `${r.code} was closed: ${reason}. ${note}`, '/reports', { hidden: r.anonymous });
+  store.save();
+  res.json({ report: serialize(r, req.user) });
 });
 
 module.exports = router;

@@ -148,6 +148,8 @@ const store = {
     return db;
   },
   get name() { return mdb ? mdb.databaseName : ''; },
+  // The MongoDB database itself, for things not kept in memory (uploaded photos).
+  raw: () => mdb,
   userById: (id) => store.db.users.find((u) => u.id === id) || null,
   instById: (id) => store.db.institutions.find((i) => i.id === id) || null,
 };

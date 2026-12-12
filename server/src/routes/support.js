@@ -45,7 +45,7 @@ function personOut(req, u) {
     id: u.id, name: u.name, role: u.role, roleLabel: u.role === 'faculty' ? termsOf(req.inst).teacher : u.role === 'staff' ? 'Office staff' : 'Student',
     sid: u.sid || '', email: u.email || '', emailVerified: !!u.emailVerified, phone: p.phone || '', dept: u.dept || u.office || '',
     status: u.status || 'active', blockedReason: u.status === 'blocked' ? u.blockedReason || '' : '',
-    hasPassword: !!u.passwordHash, locked: throttle.isLocked(req.inst.id, u.email) || (u.sid ? throttle.isLocked(req.inst.id, u.sid) : false),
+    hasPassword: !!u.passwordHash, locked: throttle.isLocked(req.inst.id, u.email, u) || (u.sid ? throttle.isLocked(req.inst.id, u.sid) : false),
     devices: sessions.listFor(u.id).length, needsHelp: !!(u.helpAskedAt && Date.now() - new Date(u.helpAskedAt).getTime() < 7 * 86400e3),
   };
 }
@@ -84,7 +84,7 @@ router.post('/people/:id/send-code', ah(async (req, res) => {
 // POST /api/support/people/:id/unlock  Ends the lock after too many wrong passwords.
 router.post('/people/:id/unlock', (req, res) => {
   const u = target(req);
-  if (u.email) throttle.clear(req.inst.id, u.email.toLowerCase());
+  throttle.clear(req.inst.id, (u.email || '').toLowerCase(), u);
   if (u.sid) throttle.clear(req.inst.id, u.sid.toLowerCase());
   audit(req, 'Unlocked sign-in', u);
   store.save();

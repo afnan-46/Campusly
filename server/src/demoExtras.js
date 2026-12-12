@@ -197,9 +197,115 @@ async function ensureDemoExtras() {
       added += 1;
     }
   }
+  added += await ensureResultsDemo(pw);
   if (added) {
     await store.save();
-    console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages).`);
+    console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);
+  }
+  return added;
+}
+
+// Results, notices and office jobs for the demo institutions. Runs once per institution.
+async function ensureResultsDemo(pw) {
+  const db = store.db;
+  let added = 0;
+  const day = (d) => new Date(Date.now() - d * 86400e3).toISOString().slice(0, 10);
+  const find = (inst, k) => db.users.find((u) => u.institutionId === inst.id && ((u.email && u.email === k) || (u.sid && u.sid === k)));
+  const notice = (inst, by, title, body, audience, h, pinned = false) => {
+    const u = find(inst, by);
+    if (!u) return;
+    db.notices.push({ id: store.newId(), institutionId: inst.id, authorId: u.id, authorName: u.name,
+      authorRole: u.role === 'admin' ? 'Admin' : u.role === 'staff' ? u.office : 'Teacher', title, body, audience, until: null, pinned, createdAt: ago(h) });
+    added += 1;
+  };
+  const demoInst = (short) => db.institutions.find((i) => i.shortName === short && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+
+  // ---- East West University: course grades, exam controller ----
+  const ewu = demoInst('EWU');
+  if (ewu && !ewu.demoResults) {
+    ewu.demoResults = true;
+    ewu.features = { results: true, notices: true, waitlist: true, ...(ewu.features || {}) };
+    if (!ewu.offices.includes('Exam Controller')) ewu.offices.push('Exam Controller');
+    ewu.duties = { accounts: 'Student Services', holds: 'Student Welfare', results: 'Exam Controller', ...(ewu.duties || {}) };
+    ewu.currentSemester = 'Fall 2026';
+    if (!find(ewu, 'exam@ewubd.edu')) {
+      db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'staff', status: 'active', isDemo: true, createdAt: ago(300), passwordHash: await pw('staff'),
+        name: 'Md. Jahangir Alam', email: 'exam@ewubd.edu', office: 'Exam Controller', title: 'Controller of Examinations' });
+      added += 1;
+    }
+    ewu.degree = { CSE: { totalCredits: 140, required: ['CSE302', 'CSE325', 'CSE347', 'CSE405'] } };
+    const past = {
+      '2023-1-60-145': [
+        ['Fall 2025', [['CSE103', 'Structured Programming', 3, 'A'], ['MAT101', 'Differential and Integral Calculus', 3, 'A-'], ['ENG101', 'Basic English', 3, 'A+'], ['PHY109', 'Engineering Physics I', 3, 'B+']]],
+        ['Spring 2026', [['CSE106', 'Discrete Mathematics', 3, 'A-'], ['CSE110', 'Object Oriented Programming', 3, 'A'], ['MAT102', 'Linear Algebra', 3, 'B+'], ['STA102', 'Statistics and Probability', 3, 'A']]],
+        ['Summer 2026', [['CSE207', 'Data Structures', 3, 'A'], ['CSE209', 'Electrical Circuits', 3, 'B'], ['CSE246', 'Algorithms', 3, 'A-']]],
+      ],
+      '2023-2-60-110': [
+        ['Spring 2026', [['CSE103', 'Structured Programming', 3, 'B+'], ['MAT101', 'Differential and Integral Calculus', 3, 'B'], ['ENG101', 'Basic English', 3, 'A-']]],
+        ['Summer 2026', [['CSE106', 'Discrete Mathematics', 3, 'C+'], ['CSE110', 'Object Oriented Programming', 3, 'B+']]],
+      ],
+      '2022-3-60-021': [
+        ['Spring 2026', [['CSE207', 'Data Structures', 3, 'A-'], ['CSE246', 'Algorithms', 3, 'B+'], ['CSE302', 'Database Systems', 3, 'F']]],
+        ['Summer 2026', [['CSE302', 'Database Systems', 3, 'B+'], ['CSE360', 'Computer Architecture', 3, 'A-']]],
+      ],
+    };
+    const scale = { 'A+': 4, A: 3.75, 'A-': 3.5, 'B+': 3.25, B: 3, 'B-': 2.75, 'C+': 2.5, C: 2.25, D: 2, F: 0 };
+    Object.entries(past).forEach(([sid, sems]) => {
+      const s = find(ewu, sid);
+      if (!s) return;
+      sems.forEach(([semester, list]) => list.forEach(([course, title, credits, grade]) => {
+        db.grades.push({ id: store.newId(), institutionId: ewu.id, studentId: s.id, semester, course, title, credits, grade, point: scale[grade], status: 'published', publishedAt: ago(500), by: null, updatedAt: ago(500) });
+        added += 1;
+      }));
+    });
+    // This semester: Dr. Farhana has entered CSE302 grades; they wait for the exam controller.
+    [['2023-1-60-145', 'A'], ['2023-2-60-110', 'B+'], ['2022-1-60-087', 'A-']].forEach(([sid, grade]) => {
+      const s = find(ewu, sid);
+      if (s) db.grades.push({ id: store.newId(), institutionId: ewu.id, studentId: s.id, semester: 'Fall 2026', course: 'CSE302', title: 'Database Systems', credits: 3, grade, point: scale[grade], status: 'draft', updatedAt: ago(20) });
+    });
+    notice(ewu, 'admin@ewubd.edu', 'Fall 2026 final exams start on 20 December', 'The final exam routine is on the notice board outside the registrar office. Bring your ID card to every exam.', { kind: 'all' }, 30, true);
+    notice(ewu, 'mahfuz.rahman@ewubd.edu', 'CSE347 project demo moved', 'Group project demos move to Thursday, 10:30 in Room 431. Bring your report printed.', { kind: 'course', code: 'CSE347' }, 8);
+    notice(ewu, 'studentservices@ewubd.edu', 'Lost and found', 'A blue water bottle and a calculator were found in the library. Collect them from Student Services.', { kind: 'all' }, 50);
+  }
+
+  // ---- Sunrise High School: exams for Class 8 ----
+  const shs = demoInst('SHS');
+  if (shs && !shs.demoResults) {
+    shs.demoResults = true;
+    shs.features = { results: true, notices: true, waitlist: true, ...(shs.features || {}) };
+    shs.duties = { accounts: "Head Teacher's Office", holds: 'Discipline Committee', results: "Head Teacher's Office", ...(shs.duties || {}) };
+    const exams = [
+      ['Class Test 1', 20, 8, 70, { '8A-07': [17, 15], '8A-15': [19, 18] }, 'published'],
+      ['Half Yearly', 100, 33, 40, { '8A-07': [78, 64], '8A-15': [91, 85] }, 'published'],
+      ['Class Test 2', 20, 8, 6, { '8A-07': [16, null] }, 'draft'],
+    ];
+    exams.forEach(([name, total, passMark, ago_, marks, status]) => {
+      const e = { id: store.newId(), institutionId: shs.id, name, group: 'Class 8', date: day(ago_), total, passMark, subjects: ['MATH-8', 'SCI-8'], status,
+        submitted: status === 'published' ? { 'MATH-8': { by: 'Demo', at: ago(ago_ * 24) }, 'SCI-8': { by: 'Demo', at: ago(ago_ * 24) } } : { 'MATH-8': { by: 'Demo', at: ago(30) } },
+        createdAt: ago(ago_ * 24 + 100), publishedAt: status === 'published' ? ago(ago_ * 24 - 48) : null };
+      db.exams.push(e);
+      added += 1;
+      Object.entries(marks).forEach(([sid, [math, sci]]) => {
+        const st = find(shs, sid);
+        if (!st) return;
+        [['MATH-8', math], ['SCI-8', sci]].forEach(([course, m]) => {
+          if (m == null) return;
+          db.marks.push({ id: store.newId(), institutionId: shs.id, examId: e.id, course, studentId: st.id, marks: m, absent: false, remarks: '', updatedAt: ago(ago_ * 24) });
+        });
+      });
+    });
+    notice(shs, 'admin@sunrise.edu.bd', 'Annual sports day on Thursday', 'Classes end at 11 am on Thursday for the annual sports day. Wear your house colour T-shirt.', { kind: 'all' }, 20, true);
+    notice(shs, 'rokeya@sunrise.edu.bd', 'Class 8: Mathematics homework', 'Finish exercise 7.2 (questions 1 to 10) before Sunday.', { kind: 'group', group: 'Class 8' }, 6);
+  }
+
+  // ---- Greenfield Model College ----
+  const gmc = demoInst('GMC');
+  if (gmc && !gmc.demoResults) {
+    gmc.demoResults = true;
+    gmc.features = { results: true, notices: true, waitlist: true, ...(gmc.features || {}) };
+    gmc.duties = { accounts: "Principal's Office", holds: 'Discipline Committee', results: "Principal's Office", ...(gmc.duties || {}) };
+    Object.keys(gmc.duties).forEach((k) => { if (gmc.duties[k] && !gmc.offices.includes(gmc.duties[k])) gmc.duties[k] = null; });
+    notice(gmc, 'admin@greenfield.edu.bd', 'Test exam form fill-up', 'HSC test exam form fill-up runs until the 20th. Pay the fee at the accounts desk.', { kind: 'all' }, 26, true);
   }
   return added;
 }

@@ -492,3 +492,14 @@ body.company .rail-user .avatar{background:#3A3A42;color:#fff}
 
 .earlier{margin-top:16px}
 .earlier>summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8px 0}
+
+/* Desktop side menu: when the menu is longer than the screen (admins have many pages), the list scrolls
+   and the name and Sign out button stay visible at the bottom. */
+@media (min-width:821px){
+  .rail{gap:16px}
+  .rail .nav{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin-right:-6px;padding-right:6px}
+  .rail .rail-user{flex:0 0 auto;margin-top:0}
+}
+@media (min-width:821px) and (max-height:760px){
+  .nav button{padding-top:8px;padding-bottom:8px}
+}

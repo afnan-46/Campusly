@@ -244,7 +244,7 @@ async function ensureResultsDemo(pw) {
     }
     if (!find(ewu, '2024-3-60-019')) {
       db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'student', status: 'active', isDemo: true, createdAt: ago(200), passwordHash: await pw('student'),
-        name: 'Farzana Yasmin', sid: '2024-3-60-019', email: '', dept: 'CSE', advisorId: adv ? adv.id : null, courses: ['CSE347'], helpAskedAt: ago(3) });
+        name: 'Sharmin Akter', sid: '2024-3-60-019', email: '', dept: 'CSE', advisorId: adv ? adv.id : null, courses: ['CSE347'], helpAskedAt: ago(3) });
       added += 1;
     }
     const past = {

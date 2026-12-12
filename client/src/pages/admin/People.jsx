@@ -40,7 +40,7 @@ function PersonForm({ role, person, courses, onClose, onSaved, onCreated }) {
 
   return (
     <Modal title={editing ? `Edit ${person.name}` : `Add ${role === 'admin' ? 'an' : 'a'} ${label}`} onClose={onClose} wide={role === 'student'}
-      sub={editing ? null : role === 'student' ? `They sign in with their ${t.sid.toLowerCase()}. We make a temporary password for you to hand over.` : 'They sign in with their email. We make a temporary password for you to hand over.'}
+      sub={editing ? null : 'No password is made. We email them how to choose their own with a code.'}
       footer={<><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button type="submit" form="person-form" className="btn" disabled={busy}>{busy ? 'Saving…' : editing ? 'Save changes' : `Add ${label}`}</button></>}>
       <form id="person-form" onSubmit={save} noValidate>
         <FormAlert msg={Object.keys(errs).length ? '' : msg} />
@@ -55,7 +55,7 @@ function PersonForm({ role, person, courses, onClose, onSaved, onCreated }) {
         {role === 'student' && (
           <>
             <div className="form-grid three">
-              <div className="field"><label htmlFor="p-mail">Email <span className="muted">(optional)</span></label><input id="p-mail" type="text" value={f.email} onChange={set('email')} placeholder="For password resets" /><FieldErr errs={errs} k="email" /></div>
+              <div className="field"><label htmlFor="p-mail">Email</label><input id="p-mail" type="email" value={f.email} onChange={set('email')} placeholder="Sign-in codes go here" /><FieldErr errs={errs} k="email" /></div>
               <div className="field"><label htmlFor="p-dept">{t.group}</label>
                 <select id="p-dept" value={f.dept} onChange={set('dept')}>{(meta?.programs || []).map((g) => <option key={g}>{g}</option>)}</select><FieldErr errs={errs} k="dept" /></div>
               <div className="field"><label htmlFor="p-adv">{t.advisorLong}</label>
@@ -86,31 +86,6 @@ function PersonForm({ role, person, courses, onClose, onSaved, onCreated }) {
           </div>
         )}
       </form>
-    </Modal>
-  );
-}
-
-function PasswordForm({ person, onClose }) {
-  const [pw, setPw] = useState('');
-  const [creds, setCreds] = useState(null);
-  const [run, busy, , msg] = useSave();
-  async function go() {
-    const d = await run(() => api(`/admin/people/${person.id}/password`, { method: 'POST', body: { password: pw } }));
-    if (d && d.temporaryPassword) setCreds(d.temporaryPassword);
-  }
-  if (creds) {
-    return (
-      <Modal title={`Temporary password for ${person.name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Done</button>}>
-        <Credentials name={person.name} sid={person.sid} email={person.email} password={creds} institution={null} />
-      </Modal>
-    );
-  }
-  return (
-    <Modal title={`Reset password for ${person.name}`} sub="Use this when someone forgets their password. They must choose a new one when they sign in." onClose={onClose}
-      footer={<><button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" disabled={busy} onClick={go}>{busy ? 'Working…' : 'Create temporary password'}</button></>}>
-      <FormAlert msg={msg} />
-      <div className="field"><label htmlFor="np">Password <span className="muted">(optional)</span></label><input id="np" type="text" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Leave empty and we will create one" autoComplete="off" /></div>
     </Modal>
   );
 }
@@ -241,7 +216,6 @@ export default function People() {
                   <div className="pr-acts">
                     {p.blocked && <button className="btn sm" disabled={busyId === p.id} onClick={() => unblock(p)}>Unblock</button>}
                     <button className="btn sm ghost" onClick={() => setModal({ kind: 'edit', p })}><Icon name="edit" size={15} />Edit</button>
-                    <button className="btn sm ghost" onClick={() => setModal({ kind: 'pw', p })} aria-label={`New password for ${p.name}`}><Icon name="key" size={15} /><span className="hide-s">Password</span></button>
                     {p.id !== user.id && <button className="btn sm danger" onClick={() => setModal({ kind: 'rm', p })} aria-label={`Remove ${p.name}`}><Icon name="trash" size={15} /></button>}
                   </div>
                 </div>
@@ -251,11 +225,10 @@ export default function People() {
         )}
       </Async>
       )}
-      {modal?.kind === 'add' && <PersonForm role={role} courses={state.data?.courses.courses || []} onClose={close} onSaved={saved} onCreated={(d) => { setCreds({ name: d.person.name, sid: d.person.sid, email: d.person.email, password: d.temporaryPassword }); state.reload(); refreshMeta(); setModal(null); }} />}
+      {modal?.kind === 'add' && <PersonForm role={role} courses={state.data?.courses.courses || []} onClose={close} onSaved={saved} onCreated={(d) => { setCreds({ name: d.person.name, sid: d.person.sid, email: d.person.email }); state.reload(); refreshMeta(); setModal(null); }} />}
       {modal?.kind === 'import' && <ImportModal role={role} onClose={close} onDone={() => { state.reload(); refreshMeta(); }} />}
-      {creds && <Modal title="Account created" sub="Hand these sign-in details to the person." onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>}
+      {creds && <Modal title="Account created" sub="They choose their own password with an email code." onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>}
       {modal?.kind === 'edit' && <PersonForm role={modal.p.role} person={modal.p} courses={state.data?.courses.courses || []} onClose={close} onSaved={saved} />}
-      {modal?.kind === 'pw' && <PasswordForm person={modal.p} onClose={close} />}
       {modal?.kind === 'rm' && <RemoveForm person={modal.p} onClose={close} onSaved={saved} />}
     </>
   );

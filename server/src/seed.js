@@ -190,7 +190,7 @@ async function seedDatabase() {
         reporter: 't3', dept: 'IT & Computer Lab', status: 'Submitted', history: [['Submitted', 5, '', 'Nazmul Hoque']] },
     ],
     notes: [
-      ['s1', 'Md. Abdul Karim confirmed your guide teacher meeting.', '/appointments', 10, false],
+      ['s1', 'Md. Abdul Karim confirmed your class teacher meeting.', '/appointments', 10, false],
       ['t3', 'Sumaiya Rahman requested an ICT subject meeting.', '/', 3, false],
       ['a1', 'New report CP-1002 for IT & Computer Lab.', '/queue', 5, false],
       ['d1', 'New report CP-1002 for IT & Computer Lab.', '/queue', 5, false],

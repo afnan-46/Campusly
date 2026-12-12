@@ -24,7 +24,7 @@ function Detail({ app, onClose, onChanged }) {
 
   async function approve() {
     const d = await post('approve', {}, 'Approved. The institution and its admin are ready.');
-    if (d && d.credentials) { setCreds(d.credentials); setCur(d.application); onChanged(); }
+    if (d && d.admin) { setCreds(d.admin); setCur(d.application); onChanged(); }
   }
   async function reject() {
     const d = await post('reject', { reason }, 'Application rejected.');
@@ -35,9 +35,9 @@ function Detail({ app, onClose, onChanged }) {
 
   if (creds) {
     return (
-      <Modal title="Institution is ready" sub="Send these sign-in details to the contact person." onClose={onClose}
+      <Modal title="Institution is ready" sub="The admin chooses their own password with an email code." onClose={onClose}
         footer={<button className="btn" onClick={onClose}>Done</button>}>
-        <Credentials {...creds} note="Send this to the admin by phone or email, or tell them to open Check application with their application number, email and mobile number to set their own password. This password is shown only now." />
+        <Credentials {...creds} note="We emailed the admin how to start. They can also open Check application to see the steps. Nobody at Campusly ever knows their password." />
       </Modal>
     );
   }

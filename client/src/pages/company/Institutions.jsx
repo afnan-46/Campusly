@@ -26,13 +26,11 @@ function Detail({ inst: first, owner, onClose }) {
   const post = (path, body, ok) => run(() => api(`/company/institutions/${i.id}/${path}`, { method: 'POST', body }), ok);
   async function go(path, body, ok) {
     const d = await post(path, body, ok);
-    if (d && d.institution) { setI(d.institution); setMode(null); setText(''); if (d.credentials) setCreds(d.credentials); }
+    if (d && d.institution) { setI(d.institution); setMode(null); setText(''); if (d.admin) setCreds(d.admin); }
   }
-  async function resetAdmin(a) {
-    const d = await post(`admins/${a.id}/password`, {}, `Temporary password made for ${a.name}.`);
-    if (d && d.credentials) { setI(d.institution); setCreds({ ...d.credentials, reset: true }); }
-  }
-  if (creds) return <Modal title={creds.reset ? 'Temporary password' : 'Admin added'} sub={i.name} onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} note={creds.reset ? 'Give this to the admin by phone. Their old password no longer works, and they choose a new one when they sign in.' : undefined} /></Modal>;
+  // A locked-out admin gets a code by email. Nobody at Campusly sees it.
+  async function helpAdmin(a) { await post(`admins/${a.id}/send-code`, {}, `A password code was emailed to ${a.name}.`); }
+  if (creds) return <Modal title="Admin added" sub={i.name} onClose={() => setCreds(null)} footer={<button className="btn" onClick={() => setCreds(null)}>Done</button>}><Credentials {...creds} /></Modal>;
   return (
     <Modal wide title={i.name} sub={`${typeLabel(i.type)}, ${i.city}`} onClose={onClose}
       footer={<button className="btn ghost" onClick={onClose}>Close</button>}>
@@ -48,7 +46,7 @@ function Detail({ inst: first, owner, onClose }) {
         <dt>Admins</dt><dd>{i.admins.map((a) => (
           <div key={a.id} className="row-between" style={{ gap: 8, flexWrap: 'wrap' }}>
             <span>{a.name}, {a.email}{a.phone ? `, ${localPhone(a.phone)}` : ''}</span>
-            {owner && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => resetAdmin(a)}>Reset password</button>}
+            {owner && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => helpAdmin(a)}>Email a password code</button>}
           </div>))}</dd>
       </dl>
       {owner ? (

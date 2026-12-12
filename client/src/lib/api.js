@@ -14,6 +14,21 @@ export const setToken = (t) => {
 export const saveMe = (u) => { try { if (u) sessionStorage.setItem(ME_KEY, JSON.stringify(u)); else sessionStorage.removeItem(ME_KEY); } catch { /* ignore */ } };
 export const readMe = () => { try { return JSON.parse(sessionStorage.getItem(ME_KEY)); } catch { return null; } };
 
+// A random key for this browser, so admins are asked for an email code only on devices they have not confirmed.
+// It is not a secret password: the server only remembers that this key once passed a code.
+const DEVICE_KEY = 'campusly-device';
+export function deviceKey() {
+  try {
+    let k = localStorage.getItem(DEVICE_KEY);
+    if (!k || k.length < 20) {
+      const rnd = (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      k = `d-${rnd}`;
+      localStorage.setItem(DEVICE_KEY, k);
+    }
+    return k;
+  } catch { return ''; }
+}
+
 export class ApiError extends Error {
   constructor(status, message, fields) {
     super(message);

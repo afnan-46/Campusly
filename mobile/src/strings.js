@@ -368,8 +368,8 @@ const S = {
       course: 'Course', courses: 'Courses', instructor: 'Course instructor', courseAppt: 'office hour', apptShort: 'Advising',
     },
     college: {
-      inst: 'college', teacher: 'Teacher', advisor: 'Guide teacher', advisorLong: 'Guide teacher',
-      course: 'Subject', courses: 'Subjects', instructor: 'Subject teacher', courseAppt: 'subject meeting', apptShort: 'Guide teacher',
+      inst: 'college', teacher: 'Teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',
+      course: 'Subject', courses: 'Subjects', instructor: 'Subject teacher', courseAppt: 'subject meeting', apptShort: 'Class teacher',
     },
     school: {
       inst: 'school', teacher: 'Teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',

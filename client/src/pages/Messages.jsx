@@ -56,7 +56,7 @@ function NewMessage({ onPick, onClose }) {
 }
 
 function Thread({ id, onBack, onChange }) {
-  const { user, liveTick, loadNotifs, queued, setQueued } = useApp();
+  const { user, liveTick, loadNotifs, queued, setQueued, toast } = useApp();
   const [info, setInfo] = useState(null);
   const [list, setList] = useState([]);
   const [error, setError] = useState(null);
@@ -110,7 +110,7 @@ function Thread({ id, onBack, onChange }) {
       const d = await api('/messages', { method: 'POST', body });
       merge([d.message]);
       onChange();
-      if (d.message.emergency) load(); // the monthly emergency message is used up
+      load(); // refreshes how many more messages a student can send before a reply
     } catch (ex) {
       if (ex.status === 401 || (ex.status === 403 && /blocked/i.test(ex.message))) { setErr(ex.message); setTimeout(() => window.location.assign('/login'), 4000); return; }
       if (ex.status !== 0) { setErr(ex.message); return; }
@@ -120,6 +120,18 @@ function Thread({ id, onBack, onChange }) {
     clientId.current = '';
     setText('');
     requestAnimationFrame(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+  const [holding, setHolding] = useState(false);
+  const [holdReason, setHoldReason] = useState('');
+  async function hold() {
+    setBusy(true); setErr('');
+    try {
+      const d = await api(`/messages/${id}/hold`, { method: 'POST', body: { reason: holdReason } });
+      toast(d.message); setHolding(false); setHoldReason(''); load();
+    } catch (ex) { setErr((ex.fields && ex.fields.reason) || ex.message); } finally { setBusy(false); }
+  }
+  async function liftHold() {
+    try { await api(`/messages/${id}/hold`, { method: 'DELETE' }); toast('Hold lifted.'); load(); } catch (ex) { setErr(ex.message); }
   }
   async function report(m) {
     try {
@@ -139,12 +151,26 @@ function Thread({ id, onBack, onChange }) {
   return (
     <section className="msg-thread" aria-label={`Messages with ${info.person.name}`}>
       {back}
-      <header className="msg-head"><span className="avatar">{initials(info.person.name)}</span><span className="msg-who"><b>{info.person.name}</b><small>{info.person.sub}</small></span></header>
+      <header className="msg-head"><span className="avatar">{initials(info.person.name)}</span><span className="msg-who"><b>{info.person.name}</b><small>{info.person.sub}</small></span>
+        {info.canHold && !info.hold && <button type="button" className="btn sm ghost" onClick={() => setHolding(true)}><Icon name="pause" size={15} />Hold</button>}
+      </header>
+      {info.hold && (
+        <div className="banner grey msg-hold" role="status"><span><b>On hold.</b> {info.person.name.split(' ')[0]} cannot message you. Your reason: {info.hold.reason}</span>
+          <button type="button" className="btn sm ghost" onClick={liftHold}>Lift hold</button></div>
+      )}
+      {holding && (
+        <Modal title={`Put ${info.person.name} on hold`} sub="They cannot message you until you lift it. The office that handles holds gets your reason." onClose={() => setHolding(false)}
+          footer={<><button className="btn ghost" onClick={() => setHolding(false)}>Cancel</button><button className="btn" disabled={busy || holdReason.trim().length < 10} onClick={hold}>Put on hold</button></>}>
+          <div className="field"><label htmlFor="hold-r">Reason</label>
+            <textarea id="hold-r" value={holdReason} onChange={(e) => setHoldReason(e.target.value)} placeholder="e.g. Sends the same question many times a day after I answered it." />
+            <span className="hint">Be clear and polite. The office will read it.</span></div>
+          {err && <p className="err" role="alert">{err}</p>}
+        </Modal>
+      )}
       <div className="msg-body" role="log" aria-live="polite">
         {!list.length && !waiting.length && <p className="muted msg-none">No messages yet. Say hello.</p>}
         {list.map((m) => (
           <div key={m.id} className={`msg${m.fromId === user.id ? ' mine' : ''}`}>
-            {m.emergency && <span className="msg-flag">Emergency message</span>}
             <p>{m.text}</p>
             <time>{fmtStamp(m.createdAt)}
               {m.fromId !== user.id && (m.reported ? <span className="msg-reported"> · Reported</span> : <button type="button" className="msg-report" onClick={() => report(m)}>Report</button>)}
@@ -164,7 +190,7 @@ function Thread({ id, onBack, onChange }) {
               onChange={(e) => { setText(e.target.value); clientId.current = ''; }} />
             <button className="btn" type="submit" disabled={busy || !text.trim()} aria-label="Send"><Icon name="send" size={18} /></button>
           </div>
-          <p className="msg-rules">For study and campus matters only. Links and offensive words are not allowed; a student who sends them is blocked.</p>
+          <p className="msg-rules">For study and campus matters only. No links or offensive words: a student who sends them is blocked.{user.role === 'student' ? ' You can send 3 messages before a reply.' : ''}</p>
         </form>
       ) : <p className="hint msg-form">{info.reason}</p>}
     </section>

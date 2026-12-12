@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import SignLayout from './SignLayout';
 import Icon from '../../components/Icon';
-import { api } from '../../lib/api';
+import { api, deviceKey } from '../../lib/api';
 import { useApp } from '../../context/AppContext';
+import { EmailWithCode } from '../../components/CodeField';
 
 // Students join with a class code (instant) or ask their institution to approve them.
 export default function Join() {
@@ -17,6 +18,7 @@ export default function Join() {
   const [inst, setInst] = useState(null);       // chosen when there is no code
   const [meta, setMeta] = useState(null);
   const [f, setF] = useState({ name: '', sid: '', email: '', dept: '', advisorId: '', password: '', password2: '' });
+  const [emailCode, setEmailCode] = useState('');
   const [errs, setErrs] = useState({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,8 +43,8 @@ export default function Join() {
     e.preventDefault();
     setBusy(true); setErr(''); setErrs({});
     try {
-      const body = info ? { joinCode: info.code, name: f.name, sid: f.sid, email: f.email, password: f.password, password2: f.password2 }
-        : { institutionId: inst.id, name: f.name, sid: f.sid, email: f.email, dept: f.dept, advisorId: f.advisorId, password: f.password, password2: f.password2 };
+      const common = { name: f.name, sid: f.sid, email: f.email, emailCode, password: f.password, password2: f.password2, deviceKey: deviceKey() };
+      const body = info ? { joinCode: info.code, ...common } : { institutionId: inst.id, dept: f.dept, advisorId: f.advisorId, ...common };
       const d = await api('/auth/register', { method: 'POST', body });
       if (d.pending) setWaiting(d);
       else { login(d.token, d.user); toast(`Welcome to Campusly at ${info.institution.name}.`); }
@@ -73,10 +75,10 @@ export default function Join() {
         <div><b>{(info ? info.institution : inst).name}</b>
           <small>{info ? `${info.group}${info.advisor ? `, ${info.advisor}` : ''}` : 'Your admin will approve your request'}</small></div></div>
       <div className="field"><label htmlFor="j-name">Full name</label><input id="j-name" type="text" value={f.name} onChange={set('name')} autoComplete="name" placeholder="First and last name" />{er('name')}</div>
-      <div className="two">
-        <div className="field"><label htmlFor="j-sid">{t.sid}</label><input id="j-sid" type="text" value={f.sid} onChange={set('sid')} placeholder={t.sidExample ? `e.g. ${t.sidExample}` : ''} />{er('sid')}</div>
-        <div className="field"><label htmlFor="j-email">Email <span className="muted">(optional)</span></label><input id="j-email" type="text" value={f.email} onChange={set('email')} autoComplete="email" />{er('email')}</div>
-      </div>
+      <div className="field"><label htmlFor="j-sid">{t.sid}</label><input id="j-sid" type="text" value={f.sid} onChange={set('sid')} placeholder={t.sidExample ? `e.g. ${t.sidExample}` : ''} />{er('sid')}</div>
+      <EmailWithCode idPrefix="j" email={f.email} setEmail={(v) => setF((x) => ({ ...x, email: v }))} code={emailCode} setCode={setEmailCode}
+        emailError={errs.email} codeError={errs.emailCode} hint="Use an email you can open. We send a code to check it."
+        send={(email) => api('/auth/register/code', { method: 'POST', body: info ? { joinCode: info.code, email } : { institutionId: inst.id, email } })} />
       {!info && meta && (
         <div className="two">
           <div className="field"><label htmlFor="j-dept">{t.group}</label><select id="j-dept" value={f.dept} onChange={set('dept')}>{meta.programs.map((p) => <option key={p}>{p}</option>)}</select>{er('dept')}</div>

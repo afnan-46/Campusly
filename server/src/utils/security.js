@@ -30,19 +30,22 @@ function configure(app) {
   }
 
   const campus = String(process.env.CAMPUS_MODE).toLowerCase() === 'true';
+  const google = !!process.env.GOOGLE_CLIENT_ID && !campus;
   app.use(helmet({
     crossOriginResourcePolicy: { policy: 'same-site' },
     // Only our own scripts run. Styles may be inline (React uses style attributes).
     // Fonts come from Google Fonts. Pictures may be our own files, data: or blob: (photo previews).
+    // With Google sign-in switched on (GOOGLE_CLIENT_ID), Google's sign-in button is allowed as well.
     contentSecurityPolicy: {
       useDefaults: false,
       directives: {
         'default-src': ["'self'"],
-        'script-src': ["'self'"],
-        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        'script-src': ["'self'", ...(google ? ['https://accounts.google.com/gsi/client'] : [])],
+        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', ...(google ? ['https://accounts.google.com/gsi/style'] : [])],
         'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
         'img-src': ["'self'", 'data:', 'blob:'],
-        'connect-src': ["'self'"],
+        'connect-src': ["'self'", ...(google ? ['https://accounts.google.com/gsi/'] : [])],
+        'frame-src': google ? ['https://accounts.google.com/gsi/'] : ["'none'"],
         'manifest-src': ["'self'"],
         'worker-src': ["'self'"],
         'object-src': ["'none'"],
@@ -53,7 +56,9 @@ function configure(app) {
     },
     // Tell browsers to use HTTPS only (not for the campus server, which has no certificate).
     strictTransportSecurity: isProd() && !campus ? { maxAge: 15552000, includeSubDomains: true } : false,
-    referrerPolicy: { policy: 'no-referrer' },
+    // Google's sign-in popup needs these two to be a little more open.
+    referrerPolicy: { policy: google ? 'strict-origin-when-cross-origin' : 'no-referrer' },
+    crossOriginOpenerPolicy: { policy: google ? 'same-origin-allow-popups' : 'same-origin' },
   }));
   app.use((req, res, next) => {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');

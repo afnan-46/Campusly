@@ -10,9 +10,9 @@ const TERMS = {
     advisingAppt: 'advising appointment', courseAppt: 'office hour',
   },
   college: {
-    inst: 'college', teacher: 'Teacher', teacherLower: 'teacher', advisor: 'Guide teacher', advisorLong: 'Guide teacher',
+    inst: 'college', teacher: 'Teacher', teacherLower: 'teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',
     course: 'Subject', instructor: 'Subject teacher', sid: 'College roll', group: 'Group',
-    advisingAppt: 'guide teacher meeting', courseAppt: 'subject meeting',
+    advisingAppt: 'class teacher meeting', courseAppt: 'subject meeting',
   },
   school: {
     inst: 'school', teacher: 'Teacher', teacherLower: 'teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',

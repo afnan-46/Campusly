@@ -37,6 +37,8 @@ import Applications from './pages/company/Applications';
 import Institutions from './pages/company/Institutions';
 import Payments from './pages/company/Payments';
 import Team from './pages/company/Team';
+import Accounts from './pages/office/Accounts';
+import Holds from './pages/office/Holds';
 
 function RoleRoutes({ role }) {
   if (role === 'superadmin' || role === 'company') {
@@ -66,6 +68,8 @@ function RoleRoutes({ role }) {
         <Route path="/messages" element={<Messages />} />
         <Route path="/sms-log" element={<SmsLog />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/accounts" element={<Accounts />} />
+        <Route path="/holds" element={<Holds />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     );
@@ -77,6 +81,8 @@ function RoleRoutes({ role }) {
         <Route path="/insights" element={<Insights />} />
         <Route path="/messages" element={<Messages />} />
         <Route path="/settings" element={<MySettings />} />
+        <Route path="/accounts" element={<Accounts />} />
+        <Route path="/holds" element={<Holds />} />
         <Route path="*" element={<Navigate to="/queue" replace />} />
       </Route>
     );

@@ -9,7 +9,27 @@ import { fmtStamp, initials, shortDate, subFor } from '../lib/format';
 import { roleLabel } from '../lib/terms';
 
 // [path, long label, short label (phone), icon, main?]  "main" items stay on the phone's bottom bar; the rest go under "More".
-function navFor(role, t) {
+// Extra pages appear only for people who do that job (account support, message holds, results)
+// and only for sections the institution has switched on.
+function navFor(user, t) {
+  const role = user.role;
+  const f = (user.institution && user.institution.features) || {};
+  const duties = user.duties || [];
+  const base = baseNav(role, t);
+  const extra = [];
+  const resultsLabel = t.inst === 'university' ? 'Grades' : 'Results';
+  if (f.results && role === 'student') extra.push(['/results', `My ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
+  if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
+  if (f.results && (role === 'admin' || duties.includes('results'))) extra.push(['/results', resultsLabel, resultsLabel, 'award']);
+  if (f.notices && role !== 'student') extra.push(['/notices', 'Notice board', 'Notices', 'notice']);
+  if (duties.includes('accounts')) extra.push(['/accounts', 'Accounts', 'Accounts', 'key']);
+  if (duties.includes('holds')) extra.push(['/holds', 'Message holds', 'Holds', 'pause']);
+  // Settings stays last.
+  const settings = base.filter((i) => i[0] === '/settings' || i[0] === '/account');
+  return [...base.filter((i) => !settings.includes(i)), ...extra, ...settings];
+}
+
+function baseNav(role, t) {
   return {
     student: [['/', 'Home', 'Home', 'home', 1], ['/advisor', `My ${t.advisor.toLowerCase()}`, t.advisor.split(' ')[0], 'advisor'], ['/instructors', `${t.instructor}s`, t.courses, 'course'], ['/appointments', 'Appointments', 'Bookings', 'cal', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     faculty: [['/', 'Home', 'Home', 'home', 1], ['/schedule', 'Schedule', 'Schedule', 'cal', 1], ['/hours', 'Office hours', 'Hours', 'clock'], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/reports', 'Reports', 'Reports', 'ticket', 1], ['/settings', 'Settings', 'Settings', 'settings']],
@@ -29,6 +49,8 @@ function titleFor(path, role, t) {
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
+    '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',
+    '/results': t.inst === 'university' ? (role === 'student' ? 'My grades' : 'Grades') : (role === 'student' ? 'My results' : 'Results'),
   }[path] || '';
 }
 
@@ -71,7 +93,7 @@ export default function Shell() {
   const panel = useRef();
   const lastMe = useRef(0);
   const badges = useBadges(user, liveTick, loc.pathname, notifs);
-  const items = navFor(user.role, t);
+  const items = navFor(user, t);
   const mainItems = items.filter((i) => i[4]);
   // On phones the bottom bar holds at most four main pages; everything else, dark mode and sign out are under "More".
   const moreItems = items.filter((i) => !i[4]);

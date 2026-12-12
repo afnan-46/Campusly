@@ -6,9 +6,9 @@ export const TERMS = {
     advisingAppt: 'advising appointment', courseAppt: 'office hour', apptShort: 'Advising',
   },
   college: {
-    inst: 'college', teacher: 'Teacher', teachers: 'Teachers', teacherLower: 'teacher', advisor: 'Guide teacher', advisorLong: 'Guide teacher',
+    inst: 'college', teacher: 'Teacher', teachers: 'Teachers', teacherLower: 'teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',
     course: 'Subject', courses: 'Subjects', instructor: 'Subject teacher', sid: 'College roll', sidExample: 'GMC-24-0112', group: 'Group', groups: 'Groups',
-    advisingAppt: 'guide teacher meeting', courseAppt: 'subject meeting', apptShort: 'Guide teacher',
+    advisingAppt: 'class teacher meeting', courseAppt: 'subject meeting', apptShort: 'Class teacher',
   },
   school: {
     inst: 'school', teacher: 'Teacher', teachers: 'Teachers', teacherLower: 'teacher', advisor: 'Class teacher', advisorLong: 'Class teacher',

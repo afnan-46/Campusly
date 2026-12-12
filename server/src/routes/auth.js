@@ -313,7 +313,7 @@ router.post('/register/code', codeLimiter, ah(async (req, res) => {
   if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Please fix the highlighted fields.', { email: 'Enter a valid email, for example name@gmail.com.' });
   if (findMember(inst, email)) throw new HttpError(400, 'Please fix the highlighted fields.', { email: 'This email already has an account here. Sign in instead.' });
   const sent = await otp.send(`reg:${inst.id}:${email}`, {
-    email, demo: demoMode(), subject: 'Confirm your email for Campusly',
+    email, fallback: demoMode(), subject: 'Confirm your email for Campusly',
     heading: `Your code for ${inst.name}`, lines: ['Enter this code on the sign-up page to confirm your email.'],
   });
   res.json(sent);

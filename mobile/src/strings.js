@@ -76,7 +76,7 @@ const S = {
     codeDevice: 'You are signing in on a new device. Enter the code we emailed you.',
     codeLabel: '6-digit code',
     codeSentTo: (to) => `We sent it to ${to}. Check the spam folder too.`,
-    codeDemo: (c) => `Demo: your code is ${c} (email is not set up on this server).`,
+    codeDemo: (c) => `Demo: your code is ${c} (demo emails are not real, so it is shown here).`,
     codeShort: 'Enter the 6-digit code from the email.',
     codeButton: 'Continue',
     codeResend: 'Send a new code',

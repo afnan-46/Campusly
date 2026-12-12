@@ -45,7 +45,7 @@ router.post('/apply/email-code', applyLimiter, ah(async (req, res) => {
   const email = clean((req.body || {}).email, 120).toLowerCase();
   if (!EMAIL_RE.test(email)) throw new HttpError(400, 'Please fix the highlighted fields.', { email: 'Enter a valid email. The admin account will use it.' });
   const sent = await otp.send(`apply:${email}`, {
-    email, demo: demoMode(), subject: 'Confirm your email for your Campusly application',
+    email, fallback: demoMode(), subject: 'Confirm your email for your Campusly application',
     heading: 'Confirm your email', lines: ['Enter this code on the application form. The admin account of your institution will use this email.'],
   });
   res.json(sent);

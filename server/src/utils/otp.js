@@ -17,17 +17,20 @@ const isProd = () => process.env.NODE_ENV === 'production';
 const hash = (key, code) => crypto.createHash('sha256').update(`${key}:${code}`).digest('hex');
 const newCode = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 
-// Codes can be shown on screen instead of emailed only on a computer used for development,
-// or for the public demo accounts (their emails are not real).
-function canShowCode({ demo }) {
+const demoOn = () => String(process.env.DEMO_MODE).toLowerCase() !== 'false';
+// When a code is shown on screen instead of emailed:
+//  - demo accounts (their emails are made up), always while demo mode is on, even when email is set up;
+//  - anything else only when email is not set up: on a development computer, or where the caller allows it (demo sign-ups).
+function canShowCode({ demo, fallback } = {}) {
+  if (demo && demoOn()) return true;
   if (mailReady()) return false;
-  return !isProd() || !!demo;
+  return !isProd() || !!demo || !!fallback;
 }
 // Whether codes can reach this person at all.
 const canDeliver = (opts = {}) => mailReady() || canShowCode(opts);
 
 // Creates (or replaces) the code for `key` and emails it. Returns what the screen may show.
-async function send(key, { email, subject, heading, lines, data, demo }) {
+async function send(key, { email, subject, heading, lines, data, demo, fallback }) {
   if (!email) throw new HttpError(400, 'This account has no email address.');
   const now = Date.now();
   const old = codes.get(key);
@@ -37,18 +40,24 @@ async function send(key, { email, subject, heading, lines, data, demo }) {
     throw new HttpError(429, `Please wait ${s} seconds before asking for another code.`);
   }
   if (sends.length >= MAX_SENDS_PER_HOUR) throw new HttpError(429, 'Too many codes were sent. Please try again in an hour.');
-  if (!canDeliver({ demo })) {
+  if (!canDeliver({ demo, fallback })) {
     throw new HttpError(503, 'Email is not set up on this Campusly server yet, so codes cannot be sent. Please contact your institution\'s account support office.');
   }
   const code = newCode();
   codes.set(key, { hash: hash(key, code), email, expiresAt: now + LIFE_MS, tries: 0, sends: [...sends, now], data: data || {} });
+  const onScreen = canShowCode({ demo, fallback });
+  const out = { minutes: LIFE_MS / 60000 };
+  if (demo && demoOn()) {
+    out.devCode = code; // a demo account's email is made up: never send it
+    return out;
+  }
   const result = await sendMail({ to: email, subject, heading, code, lines: [...(lines || []), 'The code works for 10 minutes. Never share it with anyone, not even Campusly staff.'] });
   if (mailReady() && !result.sent) {
     codes.delete(key);
     throw new HttpError(502, 'We could not send the email right now. Please try again in a minute.');
   }
-  const out = { sentTo: maskEmail(email), minutes: LIFE_MS / 60000 };
-  if (canShowCode({ demo })) out.devCode = code; // shown on screen: development computer or demo account
+  if (result.sent) out.sentTo = maskEmail(email); // only say "we sent it" when an email really went out
+  if (onScreen) out.devCode = code;
   return out;
 }
 

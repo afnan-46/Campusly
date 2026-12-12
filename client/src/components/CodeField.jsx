@@ -14,7 +14,7 @@ export function CodeBox({ id = 'code', value, onChange, error, sentTo, devCode, 
       <input id={id} className="code-input" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus={autoFocus}
         value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" />
       {sentTo && <span className="hint">We sent it to <b>{sentTo}</b>. Check the spam folder too.</span>}
-      {devCode && <span className="hint dev-code">Demo: your code is <b>{devCode}</b> (email is not set up on this server).</span>}
+      {devCode && <span className="hint dev-code">Demo: your code is <b>{devCode}</b> (demo emails are not real, so it is shown here).</span>}
       {error && <span className="err">{error}</span>}
       {onResend && (
         <span className="hint">{wait > 0 ? `You can ask for a new code in ${wait}s.` : <button type="button" className="link" onClick={() => { setWait(45); onResend(); }}>Send a new code</button>}</span>

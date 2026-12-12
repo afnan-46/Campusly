@@ -85,7 +85,7 @@ test('a first sign-in proves the email with a code; wrong codes run out', async 
   const r = await login('2024-1-60-901', 'Rafi-strong-26');
   assert.equal(r.data.step, 'code');
   assert.equal(r.data.token, undefined);
-  assert.match(r.data.sentTo, /^ra\*+@gmail\.com$/);
+  assert.equal(r.data.sentTo, undefined, 'no email service in tests, so it does not claim it sent one');
   for (let i = 0; i < 4; i += 1) assert.equal((await call('POST', '/auth/otp/verify', { body: { challenge: r.data.challenge, code: '111111' } })).status, 400);
   const last = await call('POST', '/auth/otp/verify', { body: { challenge: r.data.challenge, code: '111111' } });
   assert.match(last.data.message, /Too many wrong codes/);
@@ -223,4 +223,28 @@ test('address suggestions know well-known universities', async () => {
   assert.equal(r.data.places[0].name, 'BRAC University');
   assert.match(r.data.places[0].address, /Merul Badda, Dhaka/);
   assert.equal((await call('GET', '/public/places?q=ewu')).data.places[0].name, 'East West University');
+});
+
+test('with email set up: demo accounts still see their code on screen, real accounts get an email', async () => {
+  const otp = require('../src/utils/otp.js');
+  const sent = [];
+  const realFetch = global.fetch;
+  process.env.BREVO_API_KEY = 'test-key';
+  process.env.MAIL_FROM = 'campusly@example.com';
+  global.fetch = async (url, opts) => { sent.push({ url, body: JSON.parse(opts.body) }); return { ok: true, status: 201, json: async () => ({}) }; };
+  try {
+    const demo = await otp.send('t:demo', { email: 'made-up@ewubd.edu', subject: 's', heading: 'h', demo: true });
+    assert.match(demo.devCode, /^\d{6}$/);
+    assert.equal(demo.sentTo, undefined);
+    assert.equal(sent.length, 0, 'nothing is emailed to a made-up address');
+    const real = await otp.send('t:real', { email: 'rafi.karim@gmail.com', subject: 's', heading: 'h', fallback: true });
+    assert.equal(real.devCode, undefined, 'a real code is never shown on screen once email works');
+    assert.match(real.sentTo, /^ra\*+@gmail\.com$/);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].body.to[0].email, 'rafi.karim@gmail.com');
+  } finally {
+    global.fetch = realFetch;
+    delete process.env.BREVO_API_KEY;
+    delete process.env.MAIL_FROM;
+  }
 });

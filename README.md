@@ -1,273 +1,189 @@
-# Campusly
+<h1 align="center">Campusly</h1>
 
-Appointments, campus reports, messages, notices and results for **schools, colleges and universities** in Bangladesh.
-Campusly is sold to institutions as a monthly subscription. Students and teachers always use it free.
+<p align="center">
+  <b>Appointments, campus reports, messages, notices and results for schools, colleges and universities in Bangladesh.</b><br>
+  Sold to institutions as a monthly plan. Students and teachers always use it free.
+</p>
 
-**Live demo:** https://campusly-g2jx.onrender.com (free hosting: the first visit after a quiet period takes about a minute to wake up).
-Demo accounts are listed [below](#demo-accounts).
+<p align="center">
+  <a href="https://campusly-g2jx.onrender.com"><b>Live demo</b></a> ·
+  <a href="#features">Features</a> ·
+  <a href="#run-it-on-your-computer">Run it</a> ·
+  <a href="DEPLOY.md">Go live</a> ·
+  <a href="docs/SECURITY.md">Security</a> ·
+  <a href="mobile/README.md">Phone app</a>
+</p>
 
-* **Frontend:** React 18, React Router, Vite (installable PWA, works offline for saved pages)
-* **Backend:** Node.js, Express, JWT with server-side sessions, bcrypt, Multer, Helmet
-* **Database:** MongoDB
-* **Phone app:** Expo (React Native), for students, teachers and office staff
+<p align="center">
+  <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-Express-339933">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-Atlas-47A248">
+  <img alt="Expo" src="https://img.shields.io/badge/Phone%20app-Expo-000020">
+  <img alt="Tests" src="https://img.shields.io/badge/server%20tests-70%20passing-2ea44f">
+</p>
 
-## What is inside
+<p align="center">
+  <img src="docs/screenshots/student-home.png" width="200" alt="Student home">
+  <img src="docs/screenshots/university-grades.png" width="200" alt="University grades">
+  <img src="docs/screenshots/school-results.png" width="200" alt="School results">
+  <img src="docs/screenshots/messages.png" width="200" alt="Messages">
+</p>
 
-| Part | Who uses it | Where |
-|------|-------------|-------|
-| Public site: Home, Plans & Pricing, Apply, Check application | Anyone | `/` |
-| Sign in (type your ID or email, Campusly finds your institution) | Everyone | `/login` |
-| Join with a class code | New students | `/join` |
-| Company portal: applications, institutions, payments, revenue, team | Campusly owner and office staff | `/company` |
-| Institution admin: people, Excel/CSV import, join codes, sign-up approvals, billing, sections on/off, who does what | School / college / university admin | after sign-in |
-| Account support, message holds, results publishing | The office the admin chooses for each job | after sign-in |
-| Results: exams (schools, colleges) or semester grades, CGPA and degree progress (universities) | Students, teachers, results office | after sign-in, if switched on |
-| Student, teacher and office staff screens | Institution members | after sign-in |
-| Phone app | Students, teachers and office staff | [mobile/README.md](mobile/README.md) |
+> The live demo runs on free hosting: the first visit after a quiet period takes about a minute to wake up.
+> Demo accounts are shared privately with the team. They are not listed here or on the sign-in page.
 
-Plans: **Starter ৳2,000**, **Standard ৳5,000**, **Premium ৳12,000** per month.
-6 months −10%, 12 months −15%. 14-day free trial. Payment by bKash or Nagad transaction ID.
+---
 
-## Install and run (Windows)
+## Features
 
-You need **Node.js 18+** (22.13+ for the phone app), **Git**, and **MongoDB Community Server** running on the computer.
-MongoDB Compass is optional, to look at the data.
-The default address is `mongodb://127.0.0.1:27017/campusly`.
+### For students
+- **Book meetings** with their advisor (class teacher at schools and colleges) or a course teacher, in free office-hour slots.
+- **Waitlist** for a full slot, **Add to Google Calendar**, and a **reminder 10 minutes before** (in the app, and by SMS if turned on).
+- **Report a problem** (with a photo, or anonymously). It goes to the right office, and the student follows each step.
+  Once it is fixed they press 👍 or 👎; 👎 reopens it.
+- **Messages** with their teachers and offices, and a **notice board** on the home page.
+- **Results:** marks, grades, GPA and a progress chart (schools and colleges), or semester GPA, CGPA, credits and a
+  degree checklist (universities).
 
-Run one step at a time in a terminal (for example **Terminal > New Terminal** in VS Code):
+### For teachers
+- Accept, decline and complete meetings, and set office hours.
+- Enter marks or grades **by hand or from Excel**. Every upload comes with an empty template, a filled example and a check before saving.
+- Put a student's messages **on hold, with a reason** that goes to the office that handles holds.
 
-1. Download the code (once):
+### For the institution
+- **Admin:** people, Excel import, class codes, sign-up approvals, offices, billing.
+- **Sections on/off:** Results, Notice board and Waitlist can each be switched off. Switching off hides them and deletes nothing.
+- **Who does what:** each job goes to one office:
 
-   ```
-   git clone https://github.com/afnan-46/Campusly.git
-   cd Campusly
-   ```
+| Job | What the office does |
+|---|---|
+| **Account support** | Emails a password code, unlocks, unblocks after reading why, changes an email after checking ID, signs out everywhere. Every action is logged. |
+| **Message holds** | Reads a teacher's reason for a hold and can lift it. |
+| **Exam controller / results** | Publishes results: a class at a time (schools, colleges) or a course at a time (universities). Imports grades from the university's own system. |
 
-2. Install everything (once, with internet):
+Account problems are solved by the institution itself, not by Campusly.
 
-   ```
-   npm run install-all
-   ```
+### For the Campusly team
+A company portal for applications, institutions, payments (bKash or Nagad transaction IDs), revenue and the team.
 
-3. Build the site and start the server:
+<p align="center">
+  <img src="docs/screenshots/admin-settings.png" width="220" alt="Admin settings: sections and jobs">
+  <img src="docs/screenshots/account-support.png" width="220" alt="Account support">
+</p>
 
-   ```
-   npm start
-   ```
+---
 
-4. Open http://localhost:5000
+## Sign-in and passwords
 
-To stop it, press **Ctrl + C**.
+There are **no temporary passwords**. Nobody else ever knows a person's password.
 
-For development with auto reload, use `npm run dev` instead of step 3 and open http://localhost:5173 (the API runs on 5000).
+1. The admin adds a person (or imports them). The person gets a welcome email.
+2. On **Sign in** they type their ID or email and choose **First time or forgot password?**
+3. A **6-digit code** arrives by email. With it they choose their own password.
 
-To use another MongoDB (for example Atlas), copy `server/.env.example` to `server/.env`
-and set `MONGO_URI`. Before going live, also set a long random `JWT_SECRET` and `DEMO_MODE=false`.
-Keep `server/.env` private.
+Email codes are also needed once for everyone at the first sign-in, and for **admins and the Campusly team on each new device**.
+Students who join with a class code, and institutions that apply, confirm their email with a code too.
+**Sign in with Google** is available when a Google client ID is set.
 
-### Demo accounts
+## Message rules
 
-The first start fills an empty database with demo data. The same accounts work on the live demo.
-**`npm run seed` deletes all current data** and fills the database with demo data again.
-Admins and the Campusly team are signed out after 2 hours without use; others after 24 hours.
-Every office in the three demo institutions has its own staff account (password `staff123`), for example
-`discipline@sunrise.edu.bd`, `computerlab@sunrise.edu.bd`, `headoffice@sunrise.edu.bd`, `sciencelab@greenfield.edu.bd`
-and `studentservices@ewubd.edu`. The sign-in page no longer lists demo accounts; the full list is in the private demo-accounts notebook. Each office has reports in
-every state (new, acknowledged, in progress, resolved), and there are sample message threads. Missing demo content is
-added at server start while `DEMO_MODE` is on; real institutions are never touched.
-Each browser window has its own sign-in: a new window starts signed out, and two windows can use two different accounts.
+Messages are for study and campus matters, not social media.
 
-The **Campusly owner and office staff** accounts are not demo accounts and their passwords are never published.
-Set `OWNER_EMAIL` (and optionally `OWNER_PASSWORD`) in `server/.env` before the first start. Without a password, the owner
-opens **Campusly staff login**, enters the email, and chooses **First time or forgot password?** to get a code by email.
+- No links and no offensive words (English, Bangla, Banglish). A student who sends one is blocked until account support reviews it.
+- Students cannot message other students.
+- A student can send a teacher 3 messages without a reply, then waits for an answer.
+- Anyone can report a message they received.
 
-The demo also has: an **Exam Controller** at EWU (`exam@ewubd.edu`, password `staff123`) with grades to publish,
-published exams for **Class 8 at Sunrise High School** (results office: `headoffice@sunrise.edu.bd`), notices,
-and two students for **account support** to help (one blocked, one who asked for help).
+## Plans
 
-### Sign-in and passwords (no temporary passwords)
+| Plan | Per month | Best for |
+|---|---|---|
+| Starter | ৳2,000 | Small schools |
+| Standard | ৳5,000 | Colleges and large schools |
+| Premium | ৳12,000 | Universities |
 
-Nobody ever makes or hands over a password. When the admin adds a person (or imports them from Excel),
-the person gets a welcome email and chooses their own password:
+6 months: 10% off. 12 months: 15% off. 14-day free trial.
 
-1. Open **Sign in** and type your ID or email.
-2. Choose **First time or forgot password?**
-3. A **6-digit code** goes to your email (works for 10 minutes, 5 tries). Enter it and choose a password.
+---
 
-The same steps work for a forgotten password. Email codes are also asked:
+## Run it on your computer
 
-* once for everyone, the first time they sign in (this proves the email is theirs), and
-* for **admins and the Campusly team on every new device** (a device is remembered for 60 days).
+You need **Node.js 18+** (22.13+ for the phone app), **Git**, and **MongoDB Community Server** running locally
+(`mongodb://127.0.0.1:27017/campusly`). MongoDB Compass is optional.
 
-Students who sign up with a class code, and institutions that apply, confirm their email with a code too.
-**Sign in with Google** appears when `GOOGLE_CLIENT_ID` is set. Demo accounts skip codes while `DEMO_MODE` is on.
+```bash
+git clone https://github.com/afnan-46/Campusly.git
+cd Campusly
+npm run install-all     # once, with internet
+npm start               # builds the site and starts the server
+```
 
-**Account problems are handled by the institution, not by Campusly.** The admin chooses an **Account support**
-office in **Settings → Who does what**. That office (or the admins) can email a password code, unlock a locked
-account, unblock a blocked student after reading the reason, change an email after checking the person's ID face to face,
-and sign an account out of every device. They never see a password, cannot touch admin accounts, and every action
-is kept in **History**. Only an institution admin who cannot get in at all is helped by Campusly
-(**Institutions → Email a password code**).
+Open **http://localhost:5000**. Stop it with **Ctrl + C**.
+For development with auto reload, run `npm run dev` and open http://localhost:5173.
 
-### Message rules
+The first start fills an empty database with demo institutions (a university, a college and a school).
+**`npm run seed` deletes all data** and adds the demo data again.
 
-Campusly messages are for study and campus matters, not social media.
+Settings go in `server/.env`. Copy `server/.env.example` first; it explains every option.
+Keep `server/.env` private and never commit it.
 
-* **No links and no offensive words** (English, Bangla and Banglish). Such a message is never delivered.
-  A **student** who sends one is **blocked** and signed out, and account support is told.
-  Teachers and staff are stopped, not blocked.
-* **Students cannot message other students.** They can message their advisor (class teacher at schools and colleges)
-  and their course teachers.
-* A student can send a teacher **3 messages without a reply**, then waits until the teacher answers.
-* A teacher can put a student's messages **on hold with a reason**. The reason goes to the office chosen for
-  **Message holds** (or the admins), which can lift it; the teacher can lift it too.
-* Anyone can **Report** a message they received. At most 30 messages in 10 minutes per person.
+<details>
+<summary><b>Windows notes</b></summary>
 
-### Results
-
-Switch it on in **Settings → Sections** (it starts off for new institutions; switching off hides it and deletes nothing).
-
-* **Schools and colleges:** the results office creates an exam for a class with any name (Class Test 1, Half Yearly, Test Exam),
-  teachers enter marks for their own subjects by hand or from Excel, and the results office **publishes the class**.
-  Students see marks, grades (board scale by default), GPA and a progress chart.
-* **Universities:** teachers enter grades for their courses each semester; the **Exam Controller** publishes them.
-  Students see GPA per semester, CGPA, credits done and left, and a degree checklist.
-  Grades from the university's own system can be imported: export Excel/CSV, upload, **match the columns once**.
-* Every Excel upload has an **empty template**, a **filled example**, short instructions and a **check before saving**.
-* Nothing is visible before publishing. Changing published results needs a reason and is logged.
-
-### Also new for students
-
-Add a meeting to **Google Calendar**, a **reminder 10 minutes before** a meeting (and an SMS if turned on),
-a **waitlist** for full time slots, **rate a fix** (thumbs down reopens the report), and a **notice board** on the home page.
-Fair use: at most 5 upcoming meetings (2 with one teacher), 3 missed meetings in a month pause booking for a week,
-and at most 10 reports a day.
-
-| Who | Sign in with | Password |
-|-----|--------------|----------|
-| EWU admin | `admin@ewubd.edu` | `admin123` |
-| Teacher | `mahfuz.rahman@ewubd.edu` | `faculty123` |
-| Office staff | `itsupport@ewubd.edu` | `staff123` |
-| Student | `2023-1-60-145` | `student123` |
-| Class code to join | `CSE26A` | |
-
-### Windows notes
-
-* Keep the project in a **single** folder. Do not leave `Campusly\Campusly` nested.
-* Use `npm run install-all`, not plain `npm install` in the root. It installs each part once
-  and skips install scripts, which avoids the endless-install loop.
-* Do not run `npm audit fix`. It can install versions that do not fit together.
-* If port 5000 is busy, set `PORT=5055` in `server/.env`.
-
-## Security
-
-HTTPS and security headers, rate limits, server-side sessions with logout and a devices list, account lockout and password rules are described in [docs/SECURITY.md](docs/SECURITY.md).
+- Keep the project in one folder (not `Campusly\Campusly`).
+- Use `npm run install-all`, not plain `npm install` in the root.
+- Do not run `npm audit fix`. It can install versions that do not fit together.
+- If port 5000 is busy, set `PORT=5055` in `server/.env`.
+</details>
 
 ## Go live
 
-The live demo runs on **Render** (free web service, built from `render.yaml` and the `Dockerfile`) with **MongoDB Atlas** (free M0 cluster).
-Step-by-step setup: [DEPLOY.md](DEPLOY.md).
+The live demo runs on **Render** (free, from `render.yaml` and the `Dockerfile`) with **MongoDB Atlas** (free M0).
+Email codes are sent with **Brevo** (free). Step by step: [DEPLOY.md](DEPLOY.md).
 
-To publish new code: push to GitHub, then in Render open the **campusly** service and choose **Manual Deploy → Deploy latest commit**.
+To publish new code: push to GitHub, then in Render choose **Manual Deploy → Deploy latest commit**.
 
-## How subscriptions work
+## More guides
 
-1. An institution applies on the public site (trial or paid with a TrxID).
-2. The applicant confirms their email with a code while applying. The Campusly team approves the application in the
-   company portal, which creates the institution and its admin. No password is made: the admin opens **Sign in**,
-   enters the email, chooses **First time or forgot password?** and sets a password with an email code.
-   **Check application** shows these steps once the application is approved.
-3. Renewals are sent by the admin from **Billing** with a TrxID. The company team verifies them in **Payments**.
-4. When a plan ends or is suspended, the institution is **paused**: students and teachers see a neutral
-   "access paused, please contact your administrator" notice. Only the admin can open Billing to renew.
-
-## Offline
-
-Pages you have opened are saved on the device and stay readable without internet.
-Problem reports written offline are queued and sent when the connection returns.
-The app can be installed to the home screen from the browser menu.
-
-## SMS alerts
-
-Off by default. To use them:
-
-1. The admin turns them on in **Settings**.
-2. Each person saves a mobile number in their own **Settings**, or the admin adds it in **People** or the Excel import.
-3. The admin sees every text in the **SMS log**.
-
-The server settings are in `server/.env`:
-
-| Setting | What it does |
+| Topic | Guide |
 |---|---|
-| `SMS_PROVIDER=simulated` | The default. Sends nothing, only fills the SMS log |
-| `SMS_PROVIDER=http` | Sends real SMS through your provider |
-| `SMS_API_URL` | The provider's address, with or without placeholders |
-| `SMS_API_KEY` | The provider's key. Keep it only in `server/.env` |
-| `SMS_SENDER_ID` | The sender name or number from the provider |
+| Security: sessions, email codes, lockout, headers, photos | [docs/SECURITY.md](docs/SECURITY.md) |
+| Hosting, email and Google sign-in | [DEPLOY.md](DEPLOY.md) |
+| Phone app (Expo Go on iPhone, Android APK) | [mobile/README.md](mobile/README.md) |
+| Campus server with no internet | [docs/CAMPUS_SERVER.md](docs/CAMPUS_SERVER.md) |
+| Nearby Bluetooth messages (untested on real phones) | [mobile/NEARBY.md](mobile/NEARBY.md) |
 
-Examples are in `server/.env.example`. The server console shows phone numbers with the middle digits hidden.
+## Tech stack
 
-## Messages
-
-Students message their advisor and course instructors, teachers message their students, and office staff and admins
-can message anyone in the institution. Students and teachers can answer an office or admin that wrote to them first.
-Messages written offline are sent when the connection returns.
-
-## Campus-server mode
-
-Run Campusly on one computer inside the campus, with no internet: `npm run campus`, or double-click
-`start-campus-server.bat`. Full guide: [docs/CAMPUS_SERVER.md](docs/CAMPUS_SERVER.md).
-
-## Mobile app
-
-A phone app in the `mobile` folder. It runs in the free **Expo Go** app, with no Mac and no Apple Developer account.
-Step-by-step guide for iPhone: [mobile/README.md](mobile/README.md).
-
-## Nearby messages (UNTESTED)
-
-A page in the phone app for messages between phones without internet. **The Bluetooth code is written and connected, but it has never run on a real phone.** It needs an installed app, not Expo Go.
-In Expo Go these messages go through the Campusly server, or wait on the phone until it can be reached.
-What exists and how to try it: [mobile/NEARBY.md](mobile/NEARBY.md).
-
-## What is tested and what is not
-
-Checked on 3 December 2026 on one Windows computer, with temporary test databases.
-Updated on 9 December 2026 after the security work and the first live deploy, and on 12 December 2026 after email codes, account support, results and the UI review.
-
-**Tested, passed**
-
-| What | Result |
+| Part | Built with |
 |---|---|
-| Server tests for SMS, messages and message rules, email codes, account support, results, notices, waitlist, reminders, campus-server mode, security and sessions: `npm test --prefix server` | 70 of 70 (12 December 2026) |
-| Live deploy on Render with MongoDB Atlas: site opens, admin sign-in works | OK |
-| Client build: `npm run build` | No errors |
-| Website in a desktop browser (Edge) | 19 of 19 |
-| Phone app in a desktop browser, at phone size | 27 of 27 |
-| API check with the phone app's requests: `npm run check-api` in `mobile` | All OK |
-| Nearby and Bluetooth logic with a pretend server and pretend phones: `npm test` in `mobile` | 15 of 15 |
-| iPhone bundle: `npx expo export --platform ios` | No errors |
+| Website | React 18, React Router, Vite. Installable PWA; saved pages work offline. |
+| Server | Node.js, Express, JWT with server-side sessions, bcrypt, Helmet, rate limits |
+| Database | MongoDB (Atlas in production) |
+| Email | Brevo API or any SMTP server |
+| SMS | Any HTTP SMS gateway (simulated by default) |
+| Phone app | Expo (React Native) for students, teachers and office staff |
 
-The website check covered: public pages; sign-in as student, teacher, admin and owner; booking and accepting an
-appointment; a report with a photo; the mobile number and SMS settings; the simulated SMS log; Messages; the Excel import
-preview; plan prices; and a renewal payment that the owner can see.
+---
 
-The server tests need MongoDB running. They use their own temporary database, not `campusly`.
+## Testing
 
-**Not tested**
+| Check | Result |
+|---|---|
+| Server tests: `npm test --prefix server` (sign-in and email codes, account support, message rules, results, notices, waitlist, reminders, SMS, security, sessions) | 70 of 70 |
+| Website build: `npm run build` | No errors |
+| Phone app API check: `npm run check-api` in `mobile` | All OK |
+| Phone app logic tests: `npm test` in `mobile` | 15 of 15 |
+| Every new screen at phone and desktop size (screenshot review) | No layout errors |
 
-* **Most of the phone app on a real phone.** On an iPhone it opened in Expo Go and connected to the server. Nothing else was confirmed there, and Android was not tried. The list to try is in [mobile/README.md](mobile/README.md).
-* **Bluetooth messages.** The logic was run only with pretend phones.
-* **Real SMS.** No provider was connected.
-* **Real payments.** The company team checks the bKash or Nagad transaction ID by hand.
-* Campus-server mode with a real router and many phones.
-* Many users at the same time. (MongoDB Atlas and Render hosting were only checked with a sign-in.)
-* Saving an Excel import (only the preview was checked this time), and the owner confirming a payment.
-* Browsers other than Edge.
+**Not tested yet:** most of the phone app on a real phone, Bluetooth messages, real SMS, real bKash/Nagad payments,
+many users at once, and browsers other than Edge and Chrome.
 
 **Known issues**
+- The server marks changes as saved before MongoDB confirms them; a MongoDB failure at that moment can lose the last change.
+- A report written offline on the website is dropped if the server later refuses it.
+- The Excel library (`xlsx`) has known issues with untrusted files. See [docs/SECURITY.md](docs/SECURITY.md).
 
-* The server marks changes as saved before MongoDB confirms them. If MongoDB fails at that moment, the last changes can be lost.
-* A report written offline on the website is dropped if the server refuses it later.
-* The **All reports** button on the admin home page is hard to see in light mode.
-* On free hosting, uploaded report photos are lost when the server restarts.
-* The Excel import library (`xlsx`) has known security issues with untrusted files. See [docs/SECURITY.md](docs/SECURITY.md).
+---
+
+<p align="center">Project Management & Entrepreneurship, Group 6, East West University</p>

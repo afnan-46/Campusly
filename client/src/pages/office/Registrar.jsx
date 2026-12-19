@@ -21,7 +21,7 @@ export default function Registrar() {
   return (
     <Async state={ov}>
       {(o) => {
-        const tabs = [['sections', 'Sections'], ['catalog', 'Courses'], ['window', 'Opening time and credits'],
+        const tabs = [['sections', 'Sections'], ['catalog', 'Courses'], ['window', 'Opening time and credits'], ['programs', 'Degree programs'],
           ...(o.central ? [['terms', 'Terms'], ['holds', 'Registration holds'], ['people', 'Department registrars']] : [])];
         const term = o.terms.find((t) => t.id === o.current);
         return (
@@ -30,12 +30,13 @@ export default function Registrar() {
             <div className="tabs mt" role="tablist">
               {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
             </div>
-            {!term && tab !== 'terms' && tab !== 'people' ? <Empty text={o.central ? 'Create a term first (Terms tab).' : 'The registrar office has not opened a term yet.'} /> : (
+            {!term && !['terms', 'people', 'programs', 'catalog'].includes(tab) ? <Empty text={o.central ? 'Create a term first (Terms tab).' : 'The registrar office has not opened a term yet.'} /> : (
               <>
                 {tab === 'sections' && <Sections o={o} term={term} />}
                 {tab === 'catalog' && <Catalog o={o} />}
                 {tab === 'window' && <Window o={o} term={term} reload={ov.reload} />}
                 {tab === 'terms' && <Terms o={o} reload={ov.reload} />}
+                {tab === 'programs' && <Programs />}
                 {tab === 'holds' && <RegHolds />}
                 {tab === 'people' && <People o={o} reload={ov.reload} />}
               </>
@@ -405,6 +406,63 @@ function DeptPeople({ dept, o, reload }) {
           {o.people.filter((u) => !ids.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.name}{u.dept ? ` (${u.dept})` : ''}</option>)}
         </select>
         <button className="btn sm" disabled={!pick || busy} onClick={() => { save([...ids, pick]); setPick(''); }}>Add</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Degree programs: requirement blocks used by the degree audit ----------
+function Programs() {
+  const st = useApi('/account/programs');
+  const [dept, setDept] = useState('');
+  return (
+    <Async state={st}>
+      {(d) => {
+        const cur = dept || d.depts[0];
+        return (
+          <>
+            {d.depts.length > 1 && <div className="toolbar"><select aria-label="Department" value={cur} onChange={(e) => setDept(e.target.value)}>{d.depts.map((x) => <option key={x}>{x}</option>)}</select></div>}
+            <ProgramForm key={cur} dept={cur} p={d.programs[cur]} onDone={st.reload} />
+          </>
+        );
+      }}
+    </Async>
+  );
+}
+function ProgramForm({ dept, p, onDone }) {
+  const [f, setF] = useState(() => ({
+    name: (p && p.name) || `B.Sc. in ${dept}`, totalCredits: (p && p.totalCredits) || 140, minCgpa: (p && p.minCgpa) || 2.5,
+    blocks: ((p && p.blocks) || [{ name: `${dept} core`, kind: 'all', courses: [] }]).map((b) => ({ ...b, courses: (b.courses || []).join(', ') })),
+  }));
+  const [run, busy, errs, msg] = useSave();
+  const setB = (i, k, v) => setF({ ...f, blocks: f.blocks.map((b, j) => (j === i ? { ...b, [k]: v } : b)) });
+  async function save() {
+    const body = { ...f, totalCredits: Number(f.totalCredits), minCgpa: Number(f.minCgpa), blocks: f.blocks.map((b) => ({ ...b, credits: Number(b.credits) || undefined })) };
+    if (await run(() => api(`/account/programs/${encodeURIComponent(dept)}`, { method: 'PUT', body }), `${dept} program saved. Students see it in their degree audit.`)) onDone();
+  }
+  return (
+    <div className="card card-pad mt-s">
+      <FormAlert msg={msg} />
+      <div className="form-grid">
+        <div className="field"><label htmlFor="pg-n">Degree name</label><input id="pg-n" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><FieldErr errs={errs} k="name" /></div>
+        <div className="field"><label htmlFor="pg-t">Total credits</label><input id="pg-t" type="number" value={f.totalCredits} onChange={(e) => setF({ ...f, totalCredits: e.target.value })} /><FieldErr errs={errs} k="totalCredits" /></div>
+        <div className="field"><label htmlFor="pg-c">Minimum CGPA</label><input id="pg-c" type="number" step="0.01" value={f.minCgpa} onChange={(e) => setF({ ...f, minCgpa: e.target.value })} /><FieldErr errs={errs} k="minCgpa" /></div>
+      </div>
+      <div className="lbl mt-s">Requirement blocks</div>
+      {f.blocks.map((b, i) => (
+        <div key={i} className="card card-pad mt-s" style={{ background: 'var(--sunken)' }}>
+          <div className="form-grid">
+            <div className="field"><label htmlFor={`pb-n${i}`}>Block name</label><input id={`pb-n${i}`} value={b.name} onChange={(e) => setB(i, 'name', e.target.value)} placeholder="CSE core" /></div>
+            <div className="field"><label htmlFor={`pb-k${i}`}>Rule</label><select id={`pb-k${i}`} value={b.kind} onChange={(e) => setB(i, 'kind', e.target.value)}><option value="all">All courses required</option><option value="choose">Choose some credits</option></select></div>
+            {b.kind === 'choose' && <div className="field"><label htmlFor={`pb-c${i}`}>Credits to choose</label><input id={`pb-c${i}`} type="number" value={b.credits || ''} onChange={(e) => setB(i, 'credits', e.target.value)} /></div>}
+          </div>
+          <div className="field"><label htmlFor={`pb-l${i}`}>Courses (codes, separated by commas)</label><input id={`pb-l${i}`} value={b.courses} onChange={(e) => setB(i, 'courses', e.target.value)} placeholder="CSE103, CSE106, CSE110" /><FieldErr errs={errs} k={`blocks.${i}`} /></div>
+          <button className="btn sm ghost danger" onClick={() => setF({ ...f, blocks: f.blocks.filter((_, j) => j !== i) })}>Remove block</button>
+        </div>
+      ))}
+      <div className="row-between mt">
+        <button className="btn sm ghost" onClick={() => setF({ ...f, blocks: [...f.blocks, { name: '', kind: 'choose', credits: 6, courses: '' }] })}><Icon name="plus" size={14} /> Add a block</button>
+        <button className="btn" disabled={busy} onClick={save}>Save program</button>
       </div>
     </div>
   );

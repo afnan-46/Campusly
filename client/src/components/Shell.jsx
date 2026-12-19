@@ -19,7 +19,8 @@ function navFor(user, t) {
   // University students register for courses: it takes a bottom-bar spot from Reports on phones.
   if (t.inst === 'university' && role === 'student') {
     base = base.map((i) => (i[0] === '/reports' ? [...i.slice(0, 4), 0] : i));
-    base.splice(1, 0, ['/registration', 'Registration', 'Register', 'grid', 1]);
+    base.splice(1, 0, ['/registration', 'Registration', 'Register', 'grid', 1], ['/audit', 'Degree audit', 'Audit', 'check']);
+    base[0] = ['/', 'Account Center', 'Home', 'home', 1];
   }
   const extra = [];
   // Universities: course registration for students; the registrar desk for registrars (central or a department's).
@@ -49,14 +50,14 @@ function baseNav(role, t) {
 
 function titleFor(path, role, t) {
   return {
-    '/': role === 'admin' ? 'Overview' : role === 'superadmin' || role === 'company' ? 'Overview' : 'Home',
+    '/': role === 'student' && t.inst === 'university' ? 'Account Center' : role === 'admin' ? 'Overview' : role === 'superadmin' || role === 'company' ? 'Overview' : 'Home',
     '/advisor': `Book my ${t.advisor.toLowerCase()}`, '/instructors': `Meet a ${t.instructor.toLowerCase()}`, '/appointments': 'Appointments',
     '/reports': 'Reports', '/reports/new': 'Report a problem', '/schedule': 'Schedule', '/hours': 'Office hours',
     '/queue': role === 'admin' ? 'Reports from every office' : 'Reports', '/insights': 'Insights',
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
-    '/registration': 'Course registration', '/registrar': 'Registrar desk',
+    '/registration': 'Course registration', '/audit': 'Degree audit', '/registrar': 'Registrar desk',
     '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',
     '/results': t.inst === 'university' ? (role === 'student' ? 'My grades' : 'Grades') : (role === 'student' ? 'My results' : 'Results'),
   }[path] || '';

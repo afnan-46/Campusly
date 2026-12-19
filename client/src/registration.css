@@ -49,3 +49,55 @@ div.sb-sec{cursor:default}
 .reg-tbl td.wrap{white-space:normal}
 .meet-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
 .toolbar.row-between{gap:12px;flex-wrap:wrap}.toolbar select{max-width:280px}
+
+/* Account Center */
+.ac{display:grid;gap:16px}
+.ac-hello h2{margin:0;font-size:1.5rem;color:var(--ink);text-wrap:balance}
+.ac-tasks ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.ac-task{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:1px solid var(--line-2);background:var(--surface);border-radius:12px;padding:12px 14px;color:var(--ink);cursor:pointer}
+.ac-task span{flex:1;min-width:0}
+.ac-task small{display:block;color:var(--muted)}
+.ac-task.hold{border-color:var(--bad);background:var(--peach)}
+.ac-task.hold svg:first-child{color:var(--bad)}
+.ac-task.urgent:not(.hold) svg:first-child{color:var(--warn)}
+.ac-task.date svg:first-child,.ac-task.info svg:first-child{color:var(--accent-ink)}
+.ac-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,320px);gap:16px;align-items:start}
+@media (max-width:900px){.ac-cols{grid-template-columns:minmax(0,1fr)}}
+.ac-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+@media (max-width:480px){.ac-tiles{grid-template-columns:1fr 1fr;gap:10px}}
+.ac-tile{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:16px;border:1px solid var(--line);cursor:pointer;color:var(--ink);min-height:128px}
+.ac-tile:hover{border-color:var(--accent)}
+.ac-tile small{color:var(--muted);font-size:.8125rem}
+.ac-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);margin-bottom:6px}
+.ac-side{display:grid;gap:12px}
+.ac-progress{text-align:left;border:1px solid var(--line);cursor:pointer;width:100%;color:var(--ink)}
+.ac-ring{--p:0;width:120px;height:120px;margin:6px auto 12px;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--sunken) 0);display:grid;place-items:center}
+.ac-ring span{width:92px;height:92px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-size:1.5rem;font-weight:700;color:var(--ink)}
+.ac-nums,.au-nums{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ac-nums span{text-align:center;flex:1}
+.ac-nums b{display:block;font-size:1.125rem}
+.ac-nums small{color:var(--muted);font-size:.75rem}
+
+/* Degree audit */
+.au-head{display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap}
+.au-main{flex:1;min-width:240px}
+.au-whatif{margin:0;min-width:220px}
+.au-bar{display:flex;height:12px;border-radius:99px;background:var(--sunken);overflow:hidden;margin:10px 0}
+.au-bar i{background:var(--accent)}
+.au-bar i.soon{background:repeating-linear-gradient(45deg,var(--accent),var(--accent) 4px,var(--accent-soft) 4px,var(--accent-soft) 8px)}
+.au-nums{justify-content:flex-start;gap:18px;font-size:.875rem}
+.au-legend{display:flex;gap:8px;align-items:center;margin:12px 0}
+.au-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}
+.au-dot.st-done{background:var(--ok)}.au-dot.st-progress{background:#1F5FA0}.au-dot.st-needed{background:transparent;border:2px solid var(--warn)}
+.au-block{margin-bottom:10px;border:1px solid var(--line);overflow:hidden}
+.au-bhead{width:100%;display:flex;gap:12px;align-items:center;padding:14px 16px;background:none;border:0;text-align:left;cursor:pointer;color:var(--ink)}
+.au-bhead.static{cursor:default}
+.au-bname{flex:1;min-width:0}
+.au-bname small{display:block}
+.au-tag{font-size:.75rem;font-weight:600;padding:3px 10px;border-radius:99px}
+.au-tag.st-done{background:var(--mint);color:var(--mint-ink)}.au-tag.st-progress{background:var(--sky);color:var(--sky-ink)}.au-tag.st-needed{background:var(--butter);color:var(--butter-ink)}
+.au-rows{list-style:none;margin:0;padding:0 16px 10px}
+.au-rows li{display:grid;grid-template-columns:10px minmax(0,1fr) 44px minmax(0,160px);gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:.875rem}
+.au-cr{color:var(--muted)}
+.au-g{color:var(--muted);text-align:right}
+@media (max-width:560px){.au-rows li{grid-template-columns:10px minmax(0,1fr) 44px}.au-g{grid-column:2/4;text-align:left;font-size:.8125rem}}

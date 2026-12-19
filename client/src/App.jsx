@@ -43,9 +43,11 @@ import Notices from './pages/shared/Notices';
 import Results from './pages/shared/Results';
 import Registration from './pages/student/Registration';
 import Registrar from './pages/office/Registrar';
+import AccountCenter from './pages/student/AccountCenter';
+import DegreeAudit from './pages/student/DegreeAudit';
 import { Privacy, Terms } from './pages/public/Legal';
 
-function RoleRoutes({ role }) {
+function RoleRoutes({ role, uni }) {
   if (role === 'superadmin' || role === 'company') {
     return (
       <Route element={<Shell />}>
@@ -100,7 +102,8 @@ function RoleRoutes({ role }) {
   }
   return (
     <Route element={<Shell />}>
-      <Route path="/" element={role === 'student' ? <StudentHome /> : <FacultyHome />} />
+      <Route path="/" element={role === 'student' ? (uni ? <AccountCenter /> : <StudentHome />) : <FacultyHome />} />
+      {role === 'student' && uni && <Route path="/audit" element={<DegreeAudit />} />}
       {role === 'student' && <Route path="/advisor" element={<Advisor />} />}
       {role === 'student' && <Route path="/instructors" element={<Instructors />} />}
       {role === 'student' && <Route path="/appointments" element={<Appointments />} />}
@@ -127,7 +130,7 @@ export default function App() {
   return (
     <>
       <Routes>
-        {user ? RoleRoutes({ role: user.role }) : (
+        {user ? RoleRoutes({ role: user.role, uni: !!(user.institution && user.institution.type === 'university') }) : (
           <>
             <Route element={<PublicLayout />}>
               <Route path="/" element={<Home />} />

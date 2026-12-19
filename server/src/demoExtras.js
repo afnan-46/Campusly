@@ -415,6 +415,13 @@ async function ensureRegistrationDemo(pw) {
     db.sections.push({ id: store.newId(), institutionId: ewu.id, termId: term.id, code, sec, facultyId: who(email), meetings, room, mode, seats, restrictDept: null, enrolled, waitlist: [], createdAt: ago(40) });
     added += 1;
   });
+  ewu.programs = { ...(ewu.programs || {}), CSE: { name: 'B.Sc. in Computer Science and Engineering', totalCredits: 140, minCgpa: 2.5, blocks: [
+    { id: 'gen', name: 'General education', kind: 'all', courses: ['ENG101', 'ENG102', 'MAT101', 'MAT102', 'STA102', 'PHY109'] },
+    { id: 'core', name: 'CSE core', kind: 'all', courses: ['CSE103', 'CSE106', 'CSE110', 'CSE207', 'CSE209', 'CSE246', 'CSE302', 'CSE325', 'CSE345', 'CSE347', 'CSE360', 'CSE405'] },
+    { id: 'elec', name: 'CSE electives', kind: 'choose', credits: 9, courses: ['CSE366', 'CSE420', 'CSE411', 'CSE430', 'CSE477'] },
+    { id: 'hum', name: 'Humanities and social science', kind: 'choose', credits: 6, courses: ['ECO101', 'SOC101', 'BNG101', 'HIS101'] },
+    { id: 'cap', name: 'Capstone project', kind: 'all', courses: ['CSE400'] },
+  ] } };
   const sharmin = find('2024-3-60-019');
   if (sharmin) sharmin.regHolds = [{ id: store.newId(), kind: 'documents', reason: 'Submit your HSC certificate copy to the Registrar Office.', by: 'Shahana Parvin', at: ago(30) }];
   return added;

@@ -143,3 +143,23 @@ test('schools have no course registration', async () => {
   const ayan = await login(shs, '8A-07', 'student123');
   assert.equal((await call('GET', '/registration/me', { token: ayan })).status, 403);
 });
+
+test('the Account Center shows tasks and the degree audit, with a What-If for another program', async () => {
+  const nusrat = await login(ewu, '2023-1-60-145', 'student123');
+  const c = await call('GET', '/account/center', { token: nusrat });
+  assert.equal(c.status, 200, c.data.message);
+  assert.ok(c.data.audit.program.name.includes('Computer Science'));
+  assert.ok(c.data.advisor);
+  const a = await call('GET', '/account/audit', { token: nusrat });
+  const core = a.data.blocks.find((b) => b.id === 'core');
+  assert.equal(core.courses.find((x) => x.code === 'CSE207').status, 'done');
+  assert.equal(core.courses.find((x) => x.code === 'CSE325').status, 'progress');
+  assert.equal(a.data.blocks.find((b) => b.id === 'cap').status, 'needed');
+  const w = await call('GET', '/account/audit?dept=EEE', { token: nusrat });
+  assert.equal(w.data.whatIf, true);
+  const reg = await login(ewu, 'registrar@ewubd.edu', 'staff123');
+  const p = await call('PUT', '/account/programs/EEE', { token: reg, body: { name: 'B.Sc. in EEE', totalCredits: 148, minCgpa: 2.5, blocks: [{ name: 'EEE core', kind: 'all', courses: 'EEE101, EEE102' }] } });
+  assert.equal(p.status, 200, p.data.message);
+  const mahfuz = await login(ewu, 'mahfuz.rahman@ewubd.edu', 'faculty123');
+  assert.equal((await call('PUT', '/account/programs/EEE', { token: mahfuz, body: {} })).status, 403);
+});

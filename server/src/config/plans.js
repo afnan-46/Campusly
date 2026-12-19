@@ -54,7 +54,7 @@ const CYCLES = [
 // Free trials are no longer automatic: the Campusly team gives one to chosen institutions.
 const TRIAL_DAYS = 14; // default length the team's form suggests
 const PAYMENT_METHODS = ['bkash', 'nagad', 'invoice'];
-const METHOD_LABEL = { bkash: 'bKash', nagad: 'Nagad', trial: 'Free trial', invoice: 'Invoice (custom price)' };
+const METHOD_LABEL = { bkash: 'bKash', nagad: 'Nagad', trial: 'Free trial', invoice: 'Invoice (custom price)' , gateway: 'Online (card, bKash, Nagad)'};
 // Where institutions send money. Shown on the Apply and Billing pages.
 const PAY_TO = { bkash: '01711-000000', nagad: '01811-000000', type: 'Merchant' };
 

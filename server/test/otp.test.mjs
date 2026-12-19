@@ -135,7 +135,7 @@ test('account support: the chosen office helps, but cannot touch admins; every a
   const other = store.db.users.find((u) => u.institutionId === ewu.id && u.role === 'staff' && u.office !== office);
   const ht = await token(helper.email, 'staff123');
   const me = await call('GET', '/auth/me', { token: ht });
-  assert.deepEqual(me.data.user.duties, ['accounts']);
+  assert.deepEqual(me.data.user.duties, ['accounts', 'fees']);
   assert.equal((await call('GET', '/support/people', { token: await token(other.email, 'staff123') })).status, 403);
   const rafi = byEmail('rafi.new@gmail.com');
   const found = await call('GET', '/support/people?q=rafi.new', { token: ht });

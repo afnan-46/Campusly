@@ -38,3 +38,6 @@
 .hub-people{list-style:none;padding:0;margin:8px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .hub-people li{display:flex;gap:10px;align-items:center}
 .hub-people small{margin-left:auto}
+.fee-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.fee-bal{display:block;font-size:2rem;color:var(--ink);line-height:1.1}
+.fee-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.fee-filters>*{width:220px;max-width:100%}

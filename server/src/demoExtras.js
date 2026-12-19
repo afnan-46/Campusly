@@ -201,6 +201,7 @@ async function ensureDemoExtras() {
   added += await ensureRegistrationDemo(pw);
   added += ensureHubDemo();
   added += await ensureK12Demo(pw);
+  added += ensureFeesDemo();
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);
@@ -514,6 +515,41 @@ async function ensureK12Demo(pw) {
     const day = (n) => new Date(Date.now() + 6 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
     db.leaves.push({ id: store.newId(), institutionId: shs.id, studentId: ayan.id, studentName: ayan.name, group: 'Class 8', from: day(2), to: day(3), reason: 'Family wedding in Sylhet.', byId: parent.id, byName: parent.name, status: 'pending', createdAt: ago(5) });
     added += 2;
+  }
+  return added;
+}
+
+// Fees: EWU tuition (one student overdue) and Sunrise monthly fees.
+function ensureFeesDemo() {
+  const db = store.db;
+  let added = 0;
+  const date = (d) => new Date(Date.now() + 6 * 3600e3 + d * 86400e3).toISOString().slice(0, 10);
+  const charge = (inst, s, title, amount, due, paid) => {
+    if (!s) return;
+    db.fees.push({ id: store.newId(), institutionId: inst.id, studentId: s.id, title, amount, dueDate: due, waived: 0, createdAt: ago(200),
+      payments: paid ? [{ id: store.newId(), no: `${inst.shortName}-${String(++added).padStart(6, '0')}`, amount: paid, method: 'bank', ref: 'DBBL-55821', at: ago(150), by: 'Accounts' }] : [] });
+    added += 1;
+  };
+  const demo = (short) => db.institutions.find((i) => i.shortName === short && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+  const ewu = demo('EWU');
+  if (ewu && !ewu.demoFees) {
+    ewu.demoFees = true;
+    ewu.duties = { ...(ewu.duties || {}), fees: 'Student Services' };
+    ewu.fees = { payLink: 'https://www.ewubd.edu/online-payment', payNote: 'Pay with bKash, Nagad, card or at Dutch-Bangla Bank. Keep the receipt.', holdOnOverdue: true };
+    const sid = (k) => db.users.find((u) => u.institutionId === ewu.id && u.sid === k);
+    charge(ewu, sid('2023-1-60-145'), 'Fall 2026 tuition and fees', 68500, date(-80), 68500);
+    charge(ewu, sid('2023-1-60-145'), 'Spring 2027 first installment', 34000, date(25), 0);
+    charge(ewu, sid('2022-3-60-021'), 'Fall 2026 tuition and fees', 72000, date(-40), 50000);
+    charge(ewu, sid('2023-2-60-110'), 'Spring 2027 first installment', 34000, date(25), 0);
+  }
+  const shs = demo('SHS');
+  if (shs && !shs.demoFees) {
+    shs.demoFees = true;
+    shs.fees = { payLink: '', payNote: 'Pay at the school accounts office (Sunday to Thursday, 9 am to 1 pm) or bKash merchant 01700-000000.' };
+    db.users.filter((u) => u.institutionId === shs.id && u.role === 'student').forEach((s) => {
+      charge(shs, s, 'November monthly fee', 1800, date(-25), 1800);
+      charge(shs, s, 'December monthly fee', 1800, date(5), 0);
+    });
   }
   return added;
 }

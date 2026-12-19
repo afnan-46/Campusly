@@ -30,6 +30,9 @@ function tasksFor(inst, u) {
     if (w.open && cr < rule.min) tasks.push({ kind: 'todo', urgent: true, text: `Register at least ${rule.min} credits for ${term.name}`, sub: `You have ${cr}. Add/drop ends ${day(term.addDropEnds)}.`, link: '/registration', at: term.addDropEnds });
     R.waitlistedIn(inst, term.id, u.id).forEach((s) => tasks.push({ kind: 'info', text: `Waitlist for ${s.code} section ${s.sec}: position ${s.waitlist.indexOf(u.id) + 1}`, sub: 'You get the seat automatically if one opens.', link: '/registration' }));
   }
+  const fees = store.db.fees.filter((f) => f.institutionId === inst.id && f.studentId === u.id);
+  const owed = fees.reduce((n, f) => n + Math.max(0, f.amount - (f.waived || 0) - (f.payments || []).reduce((k, p) => k + p.amount, 0)), 0);
+  if (owed > 0) tasks.push({ kind: 'todo', urgent: fees.some((f) => f.dueDate < new Date().toISOString().slice(0, 10) && f.amount - (f.waived || 0) > (f.payments || []).reduce((k, p) => k + p.amount, 0)), text: `Fees due: ৳${owed.toLocaleString('en-IN')}`, sub: 'See your Financial Account.', link: '/fees' });
   if (!u.email) tasks.push({ kind: 'todo', text: 'Add your email address', sub: 'You need it to reset your password.', link: '/settings' });
   return tasks;
 }

@@ -47,6 +47,7 @@ import AccountCenter from './pages/student/AccountCenter';
 import DegreeAudit from './pages/student/DegreeAudit';
 import { HubList, HubCourse } from './pages/shared/Hub';
 import { Attendance, Leaves, FamilyHome, SchoolToday } from './pages/k12/K12';
+import { FinancialAccount, FeesOffice } from './pages/shared/Fees';
 import { Privacy, Terms } from './pages/public/Legal';
 
 function RoleRoutes({ role, uni }) {
@@ -82,6 +83,7 @@ function RoleRoutes({ role, uni }) {
         <Route path="/notices" element={<Notices />} />
         <Route path="/results" element={<Results />} />
         <Route path="/registrar" element={<Registrar />} />
+        <Route path="/fees-office" element={<FeesOffice />} />
         {!uni && <Route path="/today" element={<SchoolToday />} />}
         {!uni && <Route path="/attendance" element={<Attendance />} />}
         {!uni && <Route path="/leaves" element={<Leaves />} />}
@@ -94,6 +96,7 @@ function RoleRoutes({ role, uni }) {
       <Route element={<Shell />}>
         <Route path="/" element={<FamilyHome />} />
         <Route path="/leaves" element={<Leaves />} />
+        <Route path="/fees" element={<FinancialAccount />} />
         <Route path="/notices" element={<Notices />} />
         <Route path="/settings" element={<MySettings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -112,6 +115,7 @@ function RoleRoutes({ role, uni }) {
         <Route path="/notices" element={<Notices />} />
         <Route path="/results" element={<Results />} />
         <Route path="/registrar" element={<Registrar />} />
+        <Route path="/fees-office" element={<FeesOffice />} />
         <Route path="*" element={<Navigate to="/queue" replace />} />
       </Route>
     );
@@ -136,6 +140,7 @@ function RoleRoutes({ role, uni }) {
       {role === 'student' && <Route path="/registration" element={<Registration />} />}
       {role === 'faculty' && <Route path="/registrar" element={<Registrar />} />}
       {!uni && role === 'faculty' && <Route path="/attendance" element={<Attendance />} />}
+      {role === 'student' && <Route path="/fees" element={<FinancialAccount />} />}
       {!uni && role === 'student' && <Route path="/class" element={<FamilyHome />} />}
       {!uni && <Route path="/leaves" element={<Leaves />} />}
       <Route path="*" element={<Navigate to="/" replace />} />

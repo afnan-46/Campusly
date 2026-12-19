@@ -66,7 +66,13 @@ const enrolledIn = (inst, termId, studentId) => sectionsOf(inst, termId).filter(
 const waitlistedIn = (inst, termId, studentId) => sectionsOf(inst, termId).filter((s) => (s.waitlist || []).includes(studentId));
 const creditsTaken = (inst, termId, studentId) => enrolledIn(inst, termId, studentId).reduce((n, s) => n + creditsOf(inst, s), 0);
 const isFull = (s) => (s.enrolled || []).length >= s.seats;
-const activeHolds = (u) => (u.regHolds || []).filter((h) => !h.liftedAt);
+const activeHolds = (u) => {
+  const list = (u.regHolds || []).filter((h) => !h.liftedAt);
+  // Overdue fees, when the institution turns that on.
+  const inst = store.instById(u.institutionId);
+  const fee = inst ? require('../routes/fees').feeHold(inst, u) : null;
+  return fee ? [...list, fee] : list;
+};
 
 // Everything wrong with adding `adds` for a student, given what they keep (`keep`). Empty list = fine.
 // opts.waitlist: a full section is allowed (it goes to the waitlist). opts.force: a registrar override.

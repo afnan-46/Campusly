@@ -10,17 +10,18 @@ const PAY = { pending: ['warn', 'Waiting for confirmation'], verified: ['ok', 'C
 
 function Renew({ d, onSent }) {
   const cur = d.subscription || {};
-  const [f, setF] = useState({ plan: cur.plan || 'standard', cycle: cur.cycle && cur.cycle !== 'trial' ? cur.cycle : 'monthly', method: 'bkash', trxId: '', payerNumber: '' });
+  const plans = d.plans.filter((p) => !p.custom);
+  const [f, setF] = useState({ plan: plans.some((p) => p.key === cur.plan) ? cur.plan : plans[0].key, cycle: cur.cycle && cur.cycle !== 'trial' ? cur.cycle : 'monthly', method: 'bkash', trxId: '', payerNumber: '' });
   const [run, busy, errs, msg] = useSave();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const plan = d.plans.find((p) => p.key === f.plan);
+  const plan = plans.find((p) => p.key === f.plan) || plans[0];
   const price = plan.prices[f.cycle];
   async function send(e) { e.preventDefault(); if (await run(() => api('/admin/billing/renew', { method: 'POST', body: f }), 'Payment sent. We will confirm it soon.')) onSent(); }
   return (
     <form className="fsec" onSubmit={send} noValidate>
       <h2>{d.access.state === 'active' && !cur.trial ? 'Renew or change plan' : 'Choose a plan'}</h2>
       <div className="opt-list" role="group" aria-label="Plan">
-        {d.plans.map((p) => (
+        {plans.map((p) => (
           <button type="button" key={p.key} className="opt" aria-pressed={f.plan === p.key} onClick={() => setF({ ...f, plan: p.key })}>
             <span><b>{p.name}</b><small>{p.limits.students ? `Up to ${p.limits.students} students` : 'Unlimited students'}{p.key === cur.plan ? ', your current plan' : ''}</small></span><span className="pr">{taka(p.prices[f.cycle])}</span>
           </button>
@@ -29,8 +30,16 @@ function Renew({ d, onSent }) {
       <FieldErr errs={errs} k="plan" />
       <div className="field"><span className="label">Pay for</span>
         <div className="seg" role="group" aria-label="Billing period">{d.cycles.map((c) => <button type="button" key={c.key} aria-pressed={f.cycle === c.key} onClick={() => setF({ ...f, cycle: c.key })}>{c.name}{c.discount ? ` (save ${Math.round(c.discount * 100)}%)` : ''}</button>)}</div></div>
+      {d.onlinePay && (
+        <div className="paybox">
+          <span className="muted">Pay online with card, bKash or Nagad</span><div className="amount">{taka(price)}</div>
+          <p className="muted small">Your plan is extended as soon as the payment goes through.</p>
+          <button type="button" className="btn" disabled={busy} onClick={async () => { const r = await run(() => api('/admin/billing/checkout', { method: 'POST', body: { plan: f.plan, cycle: f.cycle } })); if (r && r.url) window.location.href = r.url; }}>Pay {taka(price)} online</button>
+        </div>
+      )}
+      {d.plans.some((p) => p.custom) && <p className="muted small">Need more than {plans[plans.length - 1].limits.students} students? Enterprise has a custom price: contact the Campusly team.</p>}
       <div className="paybox">
-        <span className="muted">Amount to send</span><div className="amount">{taka(price)}</div>
+        <span className="muted">{d.onlinePay ? 'Or send money yourself' : 'Amount to send'}</span><div className="amount">{taka(price)}</div>
         <div className="seg" role="group" aria-label="Payment method" style={{ marginTop: 12 }}>
           <button type="button" aria-pressed={f.method === 'bkash'} onClick={() => setF({ ...f, method: 'bkash' })}>bKash</button>
           <button type="button" aria-pressed={f.method === 'nagad'} onClick={() => setF({ ...f, method: 'nagad' })}>Nagad</button>

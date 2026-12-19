@@ -19,7 +19,7 @@ function navFor(user, t) {
   // University students register for courses: it takes a bottom-bar spot from Reports on phones.
   if (t.inst === 'university' && role === 'student') {
     base = base.map((i) => (i[0] === '/reports' ? [...i.slice(0, 4), 0] : i));
-    base.splice(1, 0, ['/registration', 'Registration', 'Register', 'grid', 1], ['/audit', 'Degree audit', 'Audit', 'check']);
+    base.splice(1, 0, ['/registration', 'Registration', 'Register', 'grid', 1], ['/audit', 'Degree audit', 'Audit', 'check'], ['/fees', 'Financial Account', 'Fees', 'wallet']);
     base[0] = ['/', 'Account Center', 'Home', 'home', 1];
   }
   const extra = [];
@@ -38,6 +38,8 @@ function navFor(user, t) {
   if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && (role === 'admin' || duties.includes('results'))) extra.push(['/results', resultsLabel, resultsLabel, 'award']);
   if (f.notices && role !== 'student' && role !== 'parent') extra.push(['/notices', 'Notice board', 'Notices', 'notice']);
+  if (duties.includes('fees')) extra.push(['/fees-office', 'Fees and payments', 'Fees', 'wallet']);
+  if (role === 'student' && t.inst !== 'university') extra.push(['/fees', 'Fees', 'Fees', 'wallet']);
   if (duties.includes('accounts')) extra.push(['/accounts', 'Account support', 'Accounts', 'lock']);
   if (duties.includes('holds')) extra.push(['/holds', 'Message holds', 'Holds', 'pause']);
   // Settings stays last.
@@ -52,7 +54,7 @@ function baseNav(role, t) {
     staff: [['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     admin: [['/', 'Overview', 'Home', 'home', 1], ['/people', 'People', 'People', 'users', 1], ['/courses', t.courses, t.courses, 'course'], ['/join-codes', 'Class codes', 'Codes', 'key'], ['/offices', 'Offices', 'Offices', 'building'],
       ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet'], ['/sms-log', 'SMS log', 'SMS', 'send'], ['/settings', 'Settings', 'Settings', 'settings']],
-    parent: [['/', 'Home', 'Home', 'home', 1], ['/leaves', 'Leave', 'Leave', 'cal', 1], ['/notices', 'Notices', 'Notices', 'notice', 1], ['/settings', 'Settings', 'Settings', 'settings', 1]],
+    parent: [['/', 'Home', 'Home', 'home', 1], ['/leaves', 'Leave', 'Leave', 'cal', 1], ['/fees', 'Fees', 'Fees', 'wallet'], ['/notices', 'Notices', 'Notices', 'notice', 1], ['/settings', 'Settings', 'Settings', 'settings', 1]],
     company: [['/', 'Overview', 'Home', 'home', 1], ['/applications', 'Applications', 'Inbox', 'inbox', 1], ['/institutions', 'Institutions', 'Schools', 'university', 1], ['/payments', 'Payments', 'Payments', 'wallet', 1], ['/team', 'Team', 'Team', 'users'], ['/account', 'My account', 'Account', 'key']],
   }[role === 'superadmin' ? 'company' : role];
 }
@@ -66,6 +68,7 @@ function titleFor(path, role, t) {
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
+    '/fees': role === 'student' && t.inst === 'university' ? 'Financial Account' : 'Fees', '/fees-office': 'Fees and payments',
     '/attendance': 'Attendance', '/leaves': 'Leave applications', '/today': 'Today at school', '/class': 'My class',
     '/hub': t.inst === 'university' ? 'CourseHub' : 'ClassHub', '/registration': 'Course registration', '/audit': 'Degree audit', '/registrar': 'Registrar desk',
     '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',

@@ -59,15 +59,23 @@ router.post('/lookup', authLimiter, (req, res) => {
 // ---------- Email codes at sign-in ----------
 // After the right password, some sign-ins need one more step: a 6-digit code sent to the person's email.
 //  - Everyone, once: the first sign-in proves the email is really theirs.
-//  - Admins and the Campusly team: on every device they have not confirmed before.
+//  - Admins, registrars, the fees office and the Campusly team: on every device they have not confirmed before.
 // Demo accounts (in demo mode) skip the code, because their emails are not real.
 const PRIVILEGED = ['admin', 'superadmin', 'company'];
 function codeReason(user, deviceKey) {
   if (isDemoAccount(user)) return null;
   if (!otp.canDeliver()) return null; // email is not set up (a warning is printed when the server starts)
   if (!user.email || !user.emailVerified) return 'verify';
-  if (PRIVILEGED.includes(user.role) && !devices.trusted(user, deviceKey)) return 'device';
+  if (isPrivileged(user) && !devices.trusted(user, deviceKey)) return 'device';
   return null;
+}
+// Registrars and the fees office handle records and money, so they confirm new devices too.
+function isPrivileged(user) {
+  if (PRIVILEGED.includes(user.role)) return true;
+  const inst = user.institutionId && store.instById(user.institutionId);
+  if (!inst) return false;
+  const { hasDuty } = require('../utils/duties');
+  return require('../utils/registration').registrarDepts(user, inst).length > 0 || hasDuty(user, inst, 'fees');
 }
 const codeMail = (user, reason) => ({
   subject: `Your Campusly sign-in code`,

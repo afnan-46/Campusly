@@ -3,12 +3,12 @@ const express = require('express');
 const store = require('../store');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { instAccess, toPublic } = require('../utils/users');
-const { HttpError } = require('../utils/http');
+const { HttpError, ah } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instUsers, instUser, termsOf } = require('../utils/scope');
 const { ACTIVE_APPT } = require('../config/constants');
 const { isPast, fmtDate, fmtTime } = require('../utils/time');
-const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor, plansFor } = require('../config/plans');
+const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor, plansFor, portalOf } = require('../config/plans');
 const { readPayment, paymentOut } = require('../utils/company');
 const { normalisePhone, setPhone } = require('../utils/sms');
 const { welcomeEmail } = require('../utils/welcome');
@@ -674,7 +674,8 @@ function billingOut(req) {
     plan: planByKey(s.plan), cycle: cycleByKey(s.cycle),
     limits: limitsOut(req), payments, payTo: PAY_TO,
     plans: plansFor(req.inst.type).map((p) => ({ ...p, prices: Object.fromEntries(CYCLES.map((c) => [c.key, priceFor(p.key, c.key)])) })),
-    cycles: CYCLES, pendingPayment: payments.some((p) => p.status === 'pending'),
+    cycles: CYCLES, pendingPayment: payments.some((p) => p.status === 'pending' && p.method !== 'gateway'),
+    onlinePay: require('../utils/gateway').enabled(),
   };
 }
 
@@ -705,5 +706,28 @@ router.post('/billing/renew', (req, res) => {
   store.save();
   res.status(201).json(billingOut(req));
 });
+
+// POST /api/admin/billing/checkout  { plan, cycle }  Pay online; the plan is extended as soon as the gateway confirms.
+router.post('/billing/checkout', ah(async (req, res) => {
+  const gw = require('../utils/gateway');
+  if (!gw.enabled()) throw new HttpError(400, 'Online payment is not switched on yet. Please pay with bKash or Nagad send money.');
+  const b = req.body || {};
+  const plan = planByKey(b.plan);
+  const cycle = CYCLES.find((c) => c.key === b.cycle);
+  if (!plan || plan.portal !== portalOf(req.inst.type) || plan.custom) throw new HttpError(400, 'Choose a plan.');
+  if (!cycle) throw new HttpError(400, 'Choose how often to pay.');
+  const l = limitsOut(req);
+  if (plan.limits.students && l.students.used > plan.limits.students) throw new HttpError(400, `You have ${l.students.used} students. ${plan.name} allows ${plan.limits.students}. Choose a bigger plan.`);
+  const p = { id: store.newId(), institutionId: req.inst.id, kind: (req.inst.subscription || {}).plan === plan.key ? 'renew' : 'change',
+    plan: plan.key, cycle: cycle.key, amount: priceFor(plan.key, cycle.key), method: 'gateway', trxId: '', payerNumber: '', status: 'pending', createdAt: store.now() };
+  store.db.payments.push(p);
+  store.save();
+  try {
+    res.json({ url: await gw.startCheckout(p, req.inst, req.user) });
+  } catch (e) {
+    p.status = 'rejected'; p.reason = e.message; store.save();
+    throw new HttpError(502, `The payment page could not open: ${e.message}`);
+  }
+}));
 
 module.exports = router;

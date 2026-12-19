@@ -162,4 +162,20 @@ router.get('/apply/:code', statusLimiter, (req, res) => {
   });
 });
 
+// ---- Online subscription payments (SSLCommerz) ----
+const form = express.urlencoded({ extended: false, limit: '50kb' });
+// POST /api/public/pay/ipn  The gateway's server-to-server notice. Checked with the gateway before anything changes.
+router.post('/pay/ipn', form, ah(async (req, res) => {
+  const r = await require('../utils/gateway').confirm(req.body || {});
+  res.json({ ok: r.ok });
+}));
+// POST|GET /api/public/pay/return  The admin's browser comes back here; send them to Billing.
+const back = ah(async (req, res) => {
+  const b = { ...(req.query || {}), ...(req.body || {}) };
+  const r = b.val_id ? await require('../utils/gateway').confirm(b) : { ok: false };
+  res.redirect(303, `/billing?paid=${r.ok ? '1' : '0'}`);
+});
+router.post('/pay/return', form, back);
+router.get('/pay/return', back);
+
 module.exports = router;

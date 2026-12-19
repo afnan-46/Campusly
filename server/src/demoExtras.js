@@ -140,6 +140,8 @@ async function ensureDemoExtras() {
   let added = 0;
   const hash = {};
   const pw = async (role) => { hash[role] = hash[role] || await hashPassword(`${role}123`); return hash[role]; };
+  const scale = require('./demoScale');
+  added += scale.removeDemoSchools();
 
   for (const d of DEMO) {
     const inst = db.institutions.find((i) => i.shortName === d.shortName && i.name === d.name);
@@ -202,6 +204,7 @@ async function ensureDemoExtras() {
   added += ensureHubDemo();
   added += await ensureK12Demo(pw);
   added += ensureFeesDemo();
+  added += await scale.scaleEwu(pw);
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);

@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const DB_NAME = `campusly_test_${process.pid}_${Date.now()}_fees`;
 const URI = `mongodb://127.0.0.1:27017/${DB_NAME}`;
-Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true' });
+Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true', DEMO_SCHOOLS: 'true' });
 
 const app = require('../src/index.js');
 const store = require('../src/store.js');
@@ -45,7 +45,7 @@ const login = async (inst, identifier, password) => {
 
 
 test('the fees office charges a class, records a payment with a receipt; students and guardians see it', async () => {
-  const office = await login(ewu, 'studentservices@ewubd.edu', 'staff123');
+  const office = await login(ewu, 'accounts@ewubd.edu', 'staff123');
   const o = await call('GET', '/fees/office', { token: office });
   assert.equal(o.status, 200, o.data.message);
   assert.ok(o.data.totals.outstanding > 0);

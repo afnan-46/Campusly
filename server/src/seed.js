@@ -264,7 +264,7 @@ async function seedDatabase() {
   await require('./demoExtras').ensureDemoExtras();
   const count = (role) => db.users.filter((u) => u.role === role).length;
   if (!ownerPw) console.log(`Campusly owner (${ownerEmail}) has no password yet: on the company sign-in page choose "First time or forgot password?" to get a code by email.`);
-  console.log(`Added 3 demo institutions (school, college, university) with ${count('student')} students, ${count('faculty')} teachers, `
+  console.log(`Demo data ready: ${db.institutions.length} institution(s) with ${count('student')} students, ${count('faculty')} teachers, `
     + `${count('staff')} office staff, ${count('admin')} admins and 1 Campusly owner.`);
 }
 

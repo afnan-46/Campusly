@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const DB_NAME = `campusly_test_${process.pid}_${Date.now()}`;
 const URI = `mongodb://127.0.0.1:27017/${DB_NAME}`;
-Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', SMS_API_KEY: '', SMS_SENDER_ID: '', QUIET: 'true' });
+Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', SMS_API_KEY: '', SMS_SENDER_ID: '', QUIET: 'true', DEMO_SCHOOLS: 'true' });
 
 const app = require('../src/index.js');
 const store = require('../src/store.js');

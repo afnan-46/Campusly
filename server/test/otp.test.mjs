@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const DB_NAME = `campusly_test_${process.pid}_${Date.now()}_otp`;
 const URI = `mongodb://127.0.0.1:27017/${DB_NAME}`;
-Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true', PLACES_OFFLINE: 'true' });
+Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true', PLACES_OFFLINE: 'true', DEMO_SCHOOLS: 'true' });
 delete process.env.BREVO_API_KEY;
 delete process.env.SMTP_HOST;
 delete process.env.GOOGLE_CLIENT_ID;
@@ -135,7 +135,7 @@ test('account support: the chosen office helps, but cannot touch admins; every a
   const other = store.db.users.find((u) => u.institutionId === ewu.id && u.role === 'staff' && u.office !== office);
   const ht = await token(helper.email, 'staff123');
   const me = await call('GET', '/auth/me', { token: ht });
-  assert.deepEqual(me.data.user.duties, ['accounts', 'fees']);
+  assert.deepEqual(me.data.user.duties, ['accounts']);
   assert.equal((await call('GET', '/support/people', { token: await token(other.email, 'staff123') })).status, 403);
   const rafi = byEmail('rafi.new@gmail.com');
   const found = await call('GET', '/support/people?q=rafi.new', { token: ht });

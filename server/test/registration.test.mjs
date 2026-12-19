@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const DB_NAME = `campusly_test_${process.pid}_${Date.now()}_registration`;
 const URI = `mongodb://127.0.0.1:27017/${DB_NAME}`;
-Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true' });
+Object.assign(process.env, { SMS_PROVIDER: 'simulated', SMS_API_URL: '', QUIET: 'true', CAMPUS_MODE: 'false', DEMO_MODE: 'true', DEMO_SCHOOLS: 'true' });
 
 const app = require('../src/index.js');
 const store = require('../src/store.js');
@@ -123,7 +123,7 @@ test('registrars: central office sets terms and holds; a department registrar ru
   // The CSE registrar adds a course and a section; not for another department.
   const c = await call('POST', '/registration/admin/catalog', { token: mahfuz, body: { code: 'CSE411', title: 'Software Engineering', credits: 3, dept: 'CSE', prereqs: 'CSE207' } });
   assert.equal(c.status, 201, c.data.message);
-  const other = await call('POST', '/registration/admin/catalog', { token: mahfuz, body: { code: 'ECO201', title: 'Macroeconomics', credits: 3, dept: 'Economics' } });
+  const other = await call('POST', '/registration/admin/catalog', { token: mahfuz, body: { code: 'ECO299', title: 'Macroeconomics', credits: 3, dept: 'Economics' } });
   assert.equal(other.status, 403);
   const s = await call('POST', '/registration/admin/sections', { token: mahfuz, body: { termId: term.id, code: 'CSE411', seats: 30, room: 'Room 431', meetings: [{ day: 'Thu', start: '08:30', end: '11:30' }] } });
   assert.equal(s.status, 201, s.data.message);

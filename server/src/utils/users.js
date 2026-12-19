@@ -57,6 +57,8 @@ function toPublic(u) {
   if (u.role === 'admin') Object.assign(out, { title: u.title || 'Administrator', isAdmin: true });
   // Extra jobs this person does for the institution (account support, results, message holds).
   if (u.role === 'staff' || u.role === 'admin') out.duties = require('./duties').dutiesOf(u, inst);
+  // Departments this person runs course registration for (universities only).
+  if (u.role !== 'student') out.registrarDepts = require('./registration').registrarDepts(u, inst);
   return out;
 }
 

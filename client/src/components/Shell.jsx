@@ -15,8 +15,15 @@ function navFor(user, t) {
   const role = user.role;
   const f = (user.institution && user.institution.features) || {};
   const duties = user.duties || [];
-  const base = baseNav(role, t);
+  let base = baseNav(role, t);
+  // University students register for courses: it takes a bottom-bar spot from Reports on phones.
+  if (t.inst === 'university' && role === 'student') {
+    base = base.map((i) => (i[0] === '/reports' ? [...i.slice(0, 4), 0] : i));
+    base.splice(1, 0, ['/registration', 'Registration', 'Register', 'grid', 1]);
+  }
   const extra = [];
+  // Universities: course registration for students; the registrar desk for registrars (central or a department's).
+  if (t.inst === 'university' && (user.registrarDepts || []).length) extra.push(['/registrar', 'Registrar desk', 'Registrar', 'grid']);
   const resultsLabel = t.inst === 'university' ? 'Grades' : 'Results';
   if (f.results && role === 'student') extra.push(['/results', `My ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
@@ -49,6 +56,7 @@ function titleFor(path, role, t) {
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
+    '/registration': 'Course registration', '/registrar': 'Registrar desk',
     '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',
     '/results': t.inst === 'university' ? (role === 'student' ? 'My grades' : 'Grades') : (role === 'student' ? 'My results' : 'Results'),
   }[path] || '';

@@ -42,6 +42,7 @@ app.use('/api/admin', require('./routes/admin'));
 app.use('/api/support', require('./routes/support'));
 app.use('/api/notices', require('./routes/notices'));
 app.use('/api/results', require('./routes/results'));
+app.use('/api/registration', require('./routes/registration'));
 app.use('/api/public', require('./routes/public'));
 app.use('/api/company', require('./routes/company'));
 app.use('/api', (req, res) => res.status(404).json({ message: 'Not found.' }));

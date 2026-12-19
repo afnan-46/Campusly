@@ -2,14 +2,16 @@
 // If no office is chosen, the admins do the job themselves.
 const store = require('../store');
 
-const DUTIES = ['accounts', 'holds', 'results'];
+const DUTIES = ['accounts', 'holds', 'results', 'registrar'];
 
 function dutyLabel(duty, type) {
+  if (duty === 'registrar') return 'Central registrar';
   if (duty === 'accounts') return 'Account support';
   if (duty === 'holds') return 'Message holds';
   return type === 'university' ? 'Exam controller' : 'Results publishing';
 }
 function dutyHelp(duty, type) {
+  if (duty === 'registrar') return 'Runs course registration for the whole university: terms, add/drop dates, credit limits and holds. Each department also has its own registrars.';
   if (duty === 'accounts') return 'Helps people who forgot their password, are locked out or blocked, or need their email changed.';
   if (duty === 'holds') return 'Gets the reason when a teacher puts a student\'s messages on hold, and can lift the hold.';
   return type === 'university'
@@ -37,6 +39,6 @@ function dutyPeople(inst, duty) {
   return staff.length ? staff : users.filter((u) => u.role === 'admin');
 }
 
-const dutiesOf = (user, inst) => DUTIES.filter((d) => hasDuty(user, inst, d));
+const dutiesOf = (user, inst) => DUTIES.filter((d) => (d !== 'registrar' || (inst && inst.type === 'university')) && hasDuty(user, inst, d));
 
 module.exports = { DUTIES, dutyLabel, dutyHelp, dutyOffice, hasDuty, dutyPeople, dutiesOf };

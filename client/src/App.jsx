@@ -41,6 +41,8 @@ import Accounts from './pages/office/Accounts';
 import Holds from './pages/office/Holds';
 import Notices from './pages/shared/Notices';
 import Results from './pages/shared/Results';
+import Registration from './pages/student/Registration';
+import Registrar from './pages/office/Registrar';
 import { Privacy, Terms } from './pages/public/Legal';
 
 function RoleRoutes({ role }) {
@@ -75,6 +77,7 @@ function RoleRoutes({ role }) {
         <Route path="/holds" element={<Holds />} />
         <Route path="/notices" element={<Notices />} />
         <Route path="/results" element={<Results />} />
+        <Route path="/registrar" element={<Registrar />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     );
@@ -90,6 +93,7 @@ function RoleRoutes({ role }) {
         <Route path="/holds" element={<Holds />} />
         <Route path="/notices" element={<Notices />} />
         <Route path="/results" element={<Results />} />
+        <Route path="/registrar" element={<Registrar />} />
         <Route path="*" element={<Navigate to="/queue" replace />} />
       </Route>
     );
@@ -108,6 +112,8 @@ function RoleRoutes({ role }) {
       <Route path="/settings" element={<MySettings />} />
       <Route path="/notices" element={<Notices />} />
       <Route path="/results" element={<Results />} />
+      {role === 'student' && <Route path="/registration" element={<Registration />} />}
+      {role === 'faculty' && <Route path="/registrar" element={<Registrar />} />}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
   );

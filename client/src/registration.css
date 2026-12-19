@@ -1,0 +1,51 @@
+/* Course registration, Schedule Builder and registrar pages (universities). */
+.small{font-size:.8125rem}
+.lbl{display:block;font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.reg-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.reg-state{display:block;font-size:1.25rem;color:var(--ink);margin:2px 0}
+.reg-credits{display:flex;align-items:center;gap:10px}
+.reg-credits .big{font-size:2rem;font-weight:700;color:var(--accent-ink);line-height:1}
+
+.sb{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.sb{grid-template-columns:minmax(0,1fr)}}
+.sb-main{min-width:0;display:grid;gap:12px}
+.sb-suggest,.sb-chosen,.sb-builds,.sb-secs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.sb-suggest button{width:100%;text-align:left;border:1px solid var(--line-2);background:var(--surface);border-radius:10px;padding:8px 10px;color:var(--ink);cursor:pointer}
+.sb-suggest button:hover{border-color:var(--accent)}
+.sb-suggest button.locked{opacity:.6}
+.sb-suggest small{display:block;color:var(--muted)}
+.sb-chosen li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.875rem}
+.sb-credit{display:flex;justify-content:space-between;gap:8px;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--sunken);font-weight:600;font-size:.875rem;flex-wrap:wrap}
+.sb-credit.bad{background:var(--peach);color:var(--bad)}
+.sb-credit.warn{background:var(--butter);color:var(--warn)}
+.sb-builds li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.sb-builds small{display:block}
+.sb-pager{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sb-count{flex:1;min-width:0;text-align:center}
+.sb-count small{display:block}
+.sb-secs li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.sb-sec{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--ink);cursor:pointer}
+div.sb-sec{cursor:default}
+.sb-sec small{display:block}
+.opt.on{border-color:var(--accent);background:var(--accent-soft)}
+
+/* Week timetable */
+.wk-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px}
+.wk{display:grid;grid-template-rows:auto 460px;column-gap:4px;min-width:420px}
+.wk-day{text-align:center;font-size:.75rem;font-weight:600;color:var(--muted);padding-bottom:6px}
+.wk-hours{position:relative}
+.wk-hours span{position:absolute;right:6px;transform:translateY(-50%);font-size:.6875rem;color:var(--muted)}
+.wk-col{position:relative;background:var(--sunken);border-radius:8px}
+.wk-col i{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.wk-blk{position:absolute;left:3px;right:3px;border-radius:7px;padding:4px 6px;font-size:.6875rem;line-height:1.25;overflow:hidden;text-align:left;border:0;color:#fff;cursor:pointer}
+.wk-blk b{display:block;font-size:.75rem}
+.wk-blk small{display:block;opacity:.9}
+.wk-blk.busy{background:repeating-linear-gradient(45deg,var(--line-2),var(--line-2) 6px,var(--sunken) 6px,var(--sunken) 12px);color:var(--text);cursor:default}
+.wk-blk.c1{background:#0F766E}.wk-blk.c2{background:#1F5FA0}.wk-blk.c3{background:#8A4B00}.wk-blk.c4{background:#6B4FA0}
+.wk-blk.c5{background:#1E7F4F}.wk-blk.c6{background:#A0306A}.wk-blk.c7{background:#4A5560}
+
+/* Registrar */
+.reg-tbl td,.reg-tbl th{white-space:nowrap}
+.reg-tbl td.wrap{white-space:normal}
+.meet-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.toolbar.row-between{gap:12px;flex-wrap:wrap}.toolbar select{max-width:280px}

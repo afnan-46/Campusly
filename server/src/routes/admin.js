@@ -387,7 +387,7 @@ const settingsOut = (inst) => ({
   sms: { enabled: !!(inst.sms && inst.sms.enabled) },
   features: featuresOf(inst),
   offices: inst.offices,
-  duties: DUTIES.map((d) => ({ key: d, label: dutyLabel(d, inst.type), help: dutyHelp(d, inst.type), office: dutyOffice(inst, d) })),
+  duties: DUTIES.filter((d) => d !== 'registrar' || inst.type === 'university').map((d) => ({ key: d, label: dutyLabel(d, inst.type), help: dutyHelp(d, inst.type), office: dutyOffice(inst, d) })),
 });
 
 // GET /api/admin/settings

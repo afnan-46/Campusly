@@ -11,6 +11,7 @@ const COLLECTIONS = [
   'institutions', 'users', 'courses', 'appointments', 'reports', 'notifications',
   'applications', 'payments', 'joinCodes', 'smsLog', 'messages', 'sessions',
   'audit', 'notices', 'waitlist', 'exams', 'marks', 'grades',
+  'terms', 'catalog', 'sections', 'builds',
 ];
 // How each record is identified in MongoDB (_id). Courses are unique per institution by code.
 const keyOf = {

@@ -198,6 +198,7 @@ async function ensureDemoExtras() {
     }
   }
   added += await ensureResultsDemo(pw);
+  added += await ensureRegistrationDemo(pw);
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);
@@ -339,6 +340,83 @@ async function ensureResultsDemo(pw) {
     gmcExam('1st Term', 'Business Studies', ['ENG-1', 'ICT'], 100, 33, 50, { 'GMC-24-0157': [77, 81] }, 'published');
     notice(gmc, 'admin@greenfield.edu.bd', 'Test exam form fill-up', 'HSC test exam form fill-up runs until the 20th. Pay the fee at the accounts desk.', { kind: 'all' }, 26, true);
   }
+  return added;
+}
+
+// East West University: a Spring 2027 registration term. CSE is open now; other departments open later.
+async function ensureRegistrationDemo(pw) {
+  const db = store.db;
+  const ewu = db.institutions.find((i) => i.shortName === 'EWU' && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+  if (!ewu || ewu.demoRegistration) return 0;
+  ewu.demoRegistration = true;
+  let added = 0;
+  const find = (k) => db.users.find((u) => u.institutionId === ewu.id && ((u.email && u.email === k) || (u.sid && u.sid === k)));
+  ['Economics', 'English'].forEach((g) => { if (!ewu.groups.includes(g)) ewu.groups.push(g); });
+  if (!ewu.offices.includes('Registrar Office')) ewu.offices.push('Registrar Office');
+  ewu.duties = { ...(ewu.duties || {}), registrar: 'Registrar Office' };
+  if (!find('registrar@ewubd.edu')) {
+    db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'staff', status: 'active', isDemo: true, emailVerified: true, createdAt: ago(300), passwordHash: await pw('staff'),
+      name: 'Shahana Parvin', email: 'registrar@ewubd.edu', office: 'Registrar Office', title: 'Deputy Registrar' });
+    added += 1;
+  }
+  const newFaculty = [
+    ['Dr. Sadia Rahman', 'sadia.rahman@ewubd.edu', 'Assistant Professor, CSE', 'CSE'],
+    ['Farzana Islam', 'farzana.islam@ewubd.edu', 'Lecturer, English', 'English'],
+    ['Dr. Nazmul Haque', 'nazmul.haque@ewubd.edu', 'Associate Professor, Economics', 'Economics'],
+  ];
+  for (const [name, email, title, dept] of newFaculty) {
+    if (find(email)) continue;
+    db.users.push({ id: store.newId(), institutionId: ewu.id, role: 'faculty', status: 'active', isDemo: true, emailVerified: true, createdAt: ago(300), passwordHash: await pw('faculty'),
+      name, email, title, dept, room: '', hours: [] });
+    added += 1;
+  }
+  const mahfuz = find('mahfuz.rahman@ewubd.edu');
+  ewu.deptRegistrars = { ...(ewu.deptRegistrars || {}), CSE: mahfuz ? [mahfuz.id] : [] };
+
+  const at = (days, h = 10) => { const d = new Date(Date.now() + days * 86400e3); d.setHours(h, 0, 0, 0); return d.toISOString(); };
+  const term = { id: store.newId(), institutionId: ewu.id, name: 'Spring 2027', status: 'open', classesStart: at(12, 8), classesEnd: at(120, 17), addDropEnds: at(20, 23),
+    minCredits: 9, maxCredits: 15, depts: { CSE: { opensAt: at(-1, 10), min: 9, max: 15 }, EEE: { opensAt: at(3, 10), min: 9, max: 15 }, BBA: { opensAt: at(4, 10), min: 9, max: 15 }, Economics: { opensAt: at(4, 14), min: 9, max: 15 }, English: { opensAt: at(5, 10), min: 9, max: 15 } },
+    createdAt: ago(48) };
+  db.terms.push(term);
+  const cat = [
+    ['CSE345', 'Digital Logic Design', 3, 'CSE', ['CSE209']],
+    ['CSE360', 'Computer Architecture', 3, 'CSE', ['CSE207']],
+    ['CSE366', 'Artificial Intelligence', 3, 'CSE', ['CSE246']],
+    ['CSE405', 'Computer Networks', 3, 'CSE', ['CSE325']],
+    ['CSE420', 'Compiler Design', 3, 'CSE', ['CSE246']],
+    ['ENG102', 'Composition and Communication', 3, 'English', ['ENG101']],
+    ['ECO101', 'Principles of Microeconomics', 3, 'Economics', []],
+  ];
+  cat.forEach(([code, title, credits, dept, prereqs]) => {
+    if (!db.catalog.some((c) => c.institutionId === ewu.id && c.code === code)) db.catalog.push({ id: store.newId(), institutionId: ewu.id, code, title, credits, dept, prereqs, description: '', createdAt: ago(48) });
+  });
+  const T = { 1: ['08:30', '10:00'], 2: ['10:10', '11:40'], 3: ['11:50', '13:20'], 4: ['13:30', '15:00'], 5: ['15:10', '16:40'] };
+  const meet = (days, slot) => days.map((day) => ({ day, start: T[slot][0], end: T[slot][1] }));
+  const ST = ['Sun', 'Tue'];
+  const MW = ['Mon', 'Wed'];
+  const who = (e) => { const u = find(e); return u ? u.id : null; };
+  const arif = who('2022-3-60-021');
+  const mim = who('2023-2-60-110');
+  const secs = [
+    ['CSE345', '1', 'mahfuz.rahman@ewubd.edu', meet(ST, 1), 'Room 431', 'in_person', 40, []],
+    ['CSE345', '2', 'tanvir.hasan@ewubd.edu', meet(MW, 3), 'Room 431', 'in_person', 40, []],
+    ['CSE360', '1', 'farhana.akter@ewubd.edu', meet(ST, 3), 'Room 340', 'in_person', 35, []],
+    ['CSE360', '2', 'farhana.akter@ewubd.edu', meet(MW, 4), 'Room 340', 'in_person', 35, []],
+    ['CSE366', '1', 'sadia.rahman@ewubd.edu', meet(MW, 2), 'Room 222', 'hybrid', 2, [arif, mim].filter(Boolean)],
+    ['CSE366', '2', 'sadia.rahman@ewubd.edu', meet(ST, 2), 'Room 222', 'in_person', 35, []],
+    ['CSE405', '1', 'tanvir.hasan@ewubd.edu', meet(ST, 4), 'Room 538', 'in_person', 35, []],
+    ['CSE420', '1', 'mahfuz.rahman@ewubd.edu', meet(MW, 1), 'Room 642', 'in_person', 30, []],
+    ['ENG102', '1', 'farzana.islam@ewubd.edu', meet(['Sun'], 5), 'Online', 'online', 40, []],
+    ['ENG102', '2', 'farzana.islam@ewubd.edu', meet(['Thu'], 3), 'Room 310', 'in_person', 40, []],
+    ['ECO101', '1', 'nazmul.haque@ewubd.edu', meet(MW, 4), 'Room 105', 'in_person', 45, []],
+    ['ECO101', '2', 'nazmul.haque@ewubd.edu', meet(ST, 5), 'Room 105', 'in_person', 45, []],
+  ];
+  secs.forEach(([code, sec, email, meetings, room, mode, seats, enrolled]) => {
+    db.sections.push({ id: store.newId(), institutionId: ewu.id, termId: term.id, code, sec, facultyId: who(email), meetings, room, mode, seats, restrictDept: null, enrolled, waitlist: [], createdAt: ago(40) });
+    added += 1;
+  });
+  const sharmin = find('2024-3-60-019');
+  if (sharmin) sharmin.regHolds = [{ id: store.newId(), kind: 'documents', reason: 'Submit your HSC certificate copy to the Registrar Office.', by: 'Shahana Parvin', at: ago(30) }];
   return added;
 }
 

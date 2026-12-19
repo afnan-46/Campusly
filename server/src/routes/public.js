@@ -5,7 +5,7 @@ const store = require('../store');
 const { HttpError } = require('../utils/http');
 const { notifyCompany } = require('../utils/notify');
 const { TYPES } = require('../config/terms');
-const { PLANS, CYCLES, TRIAL_DAYS, PAY_TO, priceFor, planByKey, cycleByKey, METHOD_LABEL } = require('../config/plans');
+const { PLANS, CYCLES, PAY_TO, priceFor, planByKey, cycleByKey, METHOD_LABEL } = require('../config/plans');
 const { clean, EMAIL_RE, PHONE_RE, readPayment } = require('../utils/company');
 const otp = require('../utils/otp');
 const { ah } = require('../utils/http');
@@ -22,7 +22,6 @@ router.get('/plans', (req, res) => {
   res.json({
     plans: PLANS.map((p) => ({ ...p, prices: Object.fromEntries(CYCLES.map((c) => [c.key, priceFor(p.key, c.key)])) })),
     cycles: CYCLES,
-    trialDays: TRIAL_DAYS,
     payTo: PAY_TO,
   });
 });
@@ -51,10 +50,27 @@ router.post('/apply/email-code', applyLimiter, ah(async (req, res) => {
   res.json(sent);
 }));
 
-// GET /api/public/places?q=BRAC University  Address suggestions for the application form (Bangladesh only).
+// GET /api/public/places?q=BRAC University&country=bd  Schools, colleges and universities only, for the application form.
 router.get('/places', applyLimiter, ah(async (req, res) => {
-  res.json({ places: await places.search(String(req.query.q || '')) });
+  res.json({ places: await places.search(String(req.query.q || ''), String(req.query.country || 'bd')) });
 }));
+
+const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const PROOF_MAX = 1.5 * 1024 * 1024;
+// A proof file sent as a data URL ("data:application/pdf;base64,..."). Returns null if missing or not allowed.
+function readProof(v, fileName) {
+  const m = /^data:([a-z/+.-]+);base64,([A-Za-z0-9+/=]+)$/.exec(String(v || ''));
+  if (!m || !PROOF_TYPES.includes(m[1])) return null;
+  const size = Math.floor((m[2].length * 3) / 4);
+  if (size > PROOF_MAX) return { tooBig: true };
+  const head = Buffer.from(m[2].slice(0, 16), 'base64');
+  const magicOk = m[1] === 'application/pdf' ? head.slice(0, 4).toString() === '%PDF'
+    : m[1] === 'image/png' ? head[0] === 0x89 && head[1] === 0x50
+      : m[1] === 'image/jpeg' ? head[0] === 0xff && head[1] === 0xd8
+        : head.slice(0, 4).toString() === 'RIFF';
+  if (!magicOk) return null;
+  return { fileName: clean(fileName, 80) || 'proof', type: m[1], size, data: m[2] };
+}
 
 // POST /api/public/apply  An institution asks to use Campusly.
 router.post('/apply', applyLimiter, (req, res) => {
@@ -62,13 +78,24 @@ router.post('/apply', applyLimiter, (req, res) => {
   const errs = {};
   const inst = {
     type: b.type, name: clean(b.name, 90), shortName: clean(b.shortName, 12).toUpperCase(),
-    city: clean(b.city, 40), address: clean(b.address, 160),
+    city: clean(b.city, 40), address: clean(b.address, 160), country: clean(b.country, 2).toLowerCase() || 'bd',
   };
+  // listed: picked from the institution suggestions. Anything else needs proof that it is a real institution.
+  const listed = b.listed === true || b.listed === 'true';
+  const website = clean(b.website, 120);
+  let proof = null;
   if (!TYPES.includes(inst.type)) errs.type = 'Choose school, college or university.';
   if (inst.name.length < 3) errs.name = 'Enter the full name of your institution.';
   else if (store.db.institutions.some((i) => i.name.toLowerCase() === inst.name.toLowerCase())) errs.name = 'This institution already uses Campusly. Its admin can sign in.';
   else if (store.db.applications.some((a) => ['new', 'reviewing'].includes(a.status) && a.institution.name.toLowerCase() === inst.name.toLowerCase())) errs.name = 'An application for this institution is already being reviewed.';
   if (inst.city.length < 2) errs.city = 'Enter the city or district.';
+  if (!/^[a-z]{2}$/.test(inst.country)) errs.country = 'Choose your country.';
+  if (!listed) {
+    if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(website)) errs.website = 'Enter your institution\'s official website, for example www.yourschool.edu.bd.';
+    proof = readProof(b.proof, b.proofName);
+    if (!proof) errs.proof = 'Upload a proof document: a registration certificate, licence or official letter (PDF or photo).';
+    else if (proof.tooBig) errs.proof = 'The proof file is too big. Use a file under 1.5 MB.';
+  }
 
   const contact = {
     name: clean(b.contactName), designation: clean(b.designation, 60),
@@ -76,10 +103,12 @@ router.post('/apply', applyLimiter, (req, res) => {
   };
   if (contact.name.length < 3) errs.contactName = 'Enter the full name of the contact person.';
   if (!EMAIL_RE.test(contact.email)) errs.email = 'Enter a valid email. The admin account will use it.';
-  if (!PHONE_RE.test(contact.phone)) errs.phone = 'Enter a Bangladeshi mobile number, for example 01712345678.';
+  if (inst.country === 'bd' ? !PHONE_RE.test(contact.phone) : !/^\+?[0-9]{7,15}$/.test(contact.phone)) {
+    errs.phone = inst.country === 'bd' ? 'Enter a Bangladeshi mobile number, for example 01712345678.' : 'Enter a phone number with the country code, for example +14155550123.';
+  }
   const students = Number(b.students);
   if (!(students > 0 && students < 200000)) errs.students = 'Enter roughly how many students you have.';
-  const payment = readPayment(b, errs, { allowTrial: true });
+  const payment = readPayment(b, errs, { type: inst.type });
   const plan = planByKey(payment.plan);
   if (plan && plan.limits.students && students > plan.limits.students && !errs.students) {
     errs.plan = `${plan.name} allows up to ${plan.limits.students} students. Choose a bigger plan.`;
@@ -97,10 +126,12 @@ router.post('/apply', applyLimiter, (req, res) => {
     id: store.newId(), code: `APP-${db.counters.application}`, status: 'new',
     institution: inst, contact, students, message: clean(b.message, 600),
     payment, notes: [], emailVerified: true, createdAt: store.now(),
+    listed, website: website || null, proof: proof && !proof.tooBig ? proof : null,
   };
   db.applications.push(app);
-  const what = payment.trial ? 'free trial' : `${plan.name}, ${cycleByKey(payment.cycle).name}, ৳${payment.amount} by ${METHOD_LABEL[payment.method]}`;
-  notifyCompany(`New application ${app.code}: ${inst.name} (${what}).`, '/applications');
+  const what = payment.method === 'invoice' ? `${plan.name}, custom price to agree`
+    : `${plan.name}, ${cycleByKey(payment.cycle).name}, ৳${payment.amount} by ${METHOD_LABEL[payment.method]}`;
+  notifyCompany(`New application ${app.code}: ${inst.name} (${what})${listed ? '' : '. Not in the list: check the proof'}.`, '/applications');
   store.save();
   res.status(201).json({ code: app.code, status: app.status });
 });

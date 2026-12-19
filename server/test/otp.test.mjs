@@ -183,7 +183,7 @@ test('applying needs a confirmed email; the approved admin chooses a password wi
   const email = 'principal@newcollege.edu.bd';
   const form = {
     type: 'college', name: 'New Model College', city: 'Dhaka', contactName: 'Nasrin Haque', email, phone: '01712345670', students: 300,
-    plan: 'starter', cycle: 'monthly', trial: true,
+    plan: 'starter', cycle: 'monthly', method: 'bkash', trxId: 'BKTEST1234', payerNumber: '01712345670', listed: true,
   };
   const noCode = await call('POST', '/public/apply', { body: form });
   assert.ok(noCode.data.fields.emailCode, JSON.stringify(noCode.data));
@@ -210,6 +210,39 @@ test('applying needs a confirmed email; the approved admin chooses a password wi
   assert.equal(help.status, 200, help.data.message);
   assert.equal(help.data.devCode, undefined);
   assert.equal((await call('POST', `/company/institutions/${inst.id}/admins/${admin.id}/password`, { token: ot })).status, 404);
+});
+
+test('apply: no automatic trial, plans match the institution type, and an unlisted institution must send proof', async () => {
+  const email = 'head@newschool.edu.bd';
+  const sent = await call('POST', '/public/apply/email-code', { body: { email } });
+  const base = {
+    type: 'school', name: 'Green Valley School', city: 'Sylhet', contactName: 'Rahim Uddin', email, phone: '01712345671', students: 200,
+    cycle: 'monthly', method: 'bkash', trxId: 'BKTEST5678', payerNumber: '01712345671', emailCode: sent.data.devCode,
+  };
+  const wrongPlan = await call('POST', '/public/apply', { body: { ...base, plan: 'uni_small', listed: true } });
+  assert.match(wrongPlan.data.fields.plan, /school and college plans/);
+  const noProof = await call('POST', '/public/apply', { body: { ...base, plan: 'starter', listed: false } });
+  assert.ok(noProof.data.fields.website && noProof.data.fields.proof);
+  const pdf = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 proof').toString('base64');
+  const ok = await call('POST', '/public/apply', { body: { ...base, plan: 'starter', listed: false, website: 'www.greenvalley.edu.bd', proof: pdf, proofName: 'licence.pdf' } });
+  assert.equal(ok.status, 201, JSON.stringify(ok.data));
+  const appRec = store.db.applications.find((a) => a.code === ok.data.code);
+  const owner = store.db.users.find((u) => u.role === 'superadmin');
+  const { signToken } = require('../src/middleware/auth.js');
+  const ot = signToken(owner);
+  const list = await call('GET', '/company/applications?status=all', { token: ot });
+  const shown = list.data.applications.find((a) => a.id === appRec.id);
+  assert.equal(shown.needsCheck, true);
+  assert.equal(shown.proof.data, undefined, 'the file itself is fetched separately');
+  // A free trial is only given by the team.
+  const plans = await call('GET', '/public/plans');
+  assert.equal(plans.data.trialDays, undefined);
+  const inst = store.db.institutions.find((i) => i.type === 'school');
+  const tr = await call('POST', `/company/institutions/${inst.id}/trial`, { token: ot, body: { plan: 'standard', days: 30 } });
+  assert.equal(tr.status, 200, tr.data.message);
+  assert.equal(tr.data.institution.subscription.trial, true);
+  const bad = await call('POST', `/company/institutions/${inst.id}/trial`, { token: ot, body: { plan: 'uni_small', days: 30 } });
+  assert.equal(bad.status, 400);
 });
 
 test('Google sign-in is refused when it is not set up', async () => {

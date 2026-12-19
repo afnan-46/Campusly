@@ -20,7 +20,7 @@ export default function Home() {
             <Link className="btn ghost" to="/login">Sign in</Link>
           </div>
           <div className="trust">
-            <span><Icon name="check" size={16} />14-day free trial</span>
+            <span><Icon name="check" size={16} />Free for students and teachers</span>
             <span><Icon name="check" size={16} />Pay with bKash or Nagad</span>
             <span><Icon name="check" size={16} />Free for students and teachers</span>
           </div>
@@ -46,7 +46,7 @@ export default function Home() {
         <h2 className="big">Ready in a day</h2>
         <p className="sub">No software to install on your side. We set everything up for you.</p>
         <div className="steps3">
-          <div className="st"><h3>Apply</h3><p>Tell us about your institution and choose a plan, or start the free trial.</p></div>
+          <div className="st"><h3>Apply</h3><p>Tell us about your institution and choose a plan.</p></div>
           <div className="st"><h3>We set you up</h3><p>We check your application and send your admin their sign-in details.</p></div>
           <div className="st"><h3>Add your people</h3><p>Import students and teachers from Excel, or share a class code so they join themselves.</p></div>
         </div>

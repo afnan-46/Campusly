@@ -8,7 +8,7 @@ const { notify } = require('../utils/notify');
 const { instUsers, instUser, termsOf } = require('../utils/scope');
 const { ACTIVE_APPT } = require('../config/constants');
 const { isPast, fmtDate, fmtTime } = require('../utils/time');
-const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor } = require('../config/plans');
+const { planByKey, cycleByKey, PLANS, CYCLES, PAY_TO, priceFor, plansFor } = require('../config/plans');
 const { readPayment, paymentOut } = require('../utils/company');
 const { normalisePhone, setPhone } = require('../utils/sms');
 const { welcomeEmail } = require('../utils/welcome');
@@ -673,7 +673,7 @@ function billingOut(req) {
     access: instAccess(inst), subscription: inst.subscription || null,
     plan: planByKey(s.plan), cycle: cycleByKey(s.cycle),
     limits: limitsOut(req), payments, payTo: PAY_TO,
-    plans: PLANS.map((p) => ({ ...p, prices: Object.fromEntries(CYCLES.map((c) => [c.key, priceFor(p.key, c.key)])) })),
+    plans: plansFor(req.inst.type).map((p) => ({ ...p, prices: Object.fromEntries(CYCLES.map((c) => [c.key, priceFor(p.key, c.key)])) })),
     cycles: CYCLES, pendingPayment: payments.some((p) => p.status === 'pending'),
   };
 }
@@ -684,7 +684,8 @@ router.get('/billing', (req, res) => res.json(billingOut(req)));
 // POST /api/admin/billing/renew  { plan, cycle, method, trxId, payerNumber }
 router.post('/billing/renew', (req, res) => {
   const errs = {};
-  const pay = readPayment(req.body || {}, errs, { allowTrial: false });
+  const pay = readPayment(req.body || {}, errs, { type: req.inst.type });
+  if (pay.method === 'invoice') throw new HttpError(400, 'The Enterprise plan has a custom price. Contact the Campusly team and we will send you an invoice.');
   const plan = planByKey(pay.plan);
   if (plan && plan.limits.students) {
     const l = limitsOut(req);

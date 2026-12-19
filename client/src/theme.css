@@ -1,36 +1,36 @@
-/* Campusly look: flat, red and white, calm. Loaded after the older stylesheets, so it wins.
-   Rules: no gradients, no glass, no blue or purple. Status is shown as plain coloured text. */
+/* Campusly look: flat, teal and white, calm. Loaded after the older stylesheets, so it wins.
+   Teal is the brand (one main button per screen); red only means a real problem; green means done or progress. */
 
 :root{
   --bg:#F5F5F6;--surface:#FFFFFF;--soft:#F7F7F8;--sunken:#EEEEF0;--ink:#16161A;--text:#3A3A42;--muted:#767680;--line:#E8E8EB;--line-2:#D9D9DE;
-  --accent:#E2231A;--accent-ink:#C41B13;--accent-soft:#FDECEB;--on-accent:#FFFFFF;
+  --accent:#0F766E;--accent-ink:#0B5953;--accent-soft:#E3F3F1;--on-accent:#FFFFFF;
   /* the older pastel names now map to calm neutrals, so existing pages lose their colour noise */
-  --peach:#FDECEB;--peach-ink:#B91C14;
+  --peach:#FEF3F2;--peach-ink:#B42318;
   --mint:#E9F5EE;--mint-ink:#1E7A45;
   --lav:#F1F1F3;--lav-ink:#4A4A54;
   --butter:#FFF5E0;--butter-ink:#8A5A00;
   --sky:#F1F1F3;--sky-ink:#4A4A54;
-  --rose:#FDECEB;--rose-ink:#B91C14;
-  --ok:#1E7A45;--warn:#9A6200;--bad:#C41B13;--info:#4A4A54;
-  --rail:#FFFFFF;--rail-fg:#4A4A54;--rail-active-bg:#FDECEB;--rail-active-fg:#C41B13;
+  --rose:#FEF3F2;--rose-ink:#B42318;
+  --ok:#1E7F4F;--warn:#8A4B00;--bad:#B42318;--info:#4A4A54;
+  --rail:#FFFFFF;--rail-fg:#4A4A54;--rail-active-bg:#E3F3F1;--rail-active-fg:#0B5953;
   --sh-sm:none;--sh:0 1px 2px rgba(22,22,26,.06);--sh-lg:0 12px 32px -12px rgba(22,22,26,.28);
   --r-xl:16px;--r-lg:14px;--r-md:12px;--r-sm:10px;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#121214;--surface:#1B1B1F;--soft:#222227;--sunken:#2A2A30;--ink:#F6F6F8;--text:#DADADF;--muted:#A0A0AA;--line:#2D2D33;--line-2:#3C3C44;
-  --accent:#F2433A;--accent-ink:#FF8A83;--accent-soft:#3A1C1B;--on-accent:#FFFFFF;
+  --accent:#2BAA9E;--accent-ink:#7FD8CE;--accent-soft:#12302D;--on-accent:#FFFFFF;
   --peach:#3A1C1B;--peach-ink:#FF9A93;--mint:#18321F;--mint-ink:#8FD9A8;--lav:#26262C;--lav-ink:#C8C8D0;--butter:#38290B;--butter-ink:#F3CE82;--sky:#26262C;--sky-ink:#C8C8D0;--rose:#3A1C1B;--rose-ink:#FF9A93;
   --ok:#8FD9A8;--warn:#F3CE82;--bad:#FF9A93;--info:#C8C8D0;
-  --rail:#1B1B1F;--rail-fg:#C8C8D0;--rail-active-bg:#3A1C1B;--rail-active-fg:#FF9A93;
+  --rail:#1B1B1F;--rail-fg:#C8C8D0;--rail-active-bg:#12302D;--rail-active-fg:#7FD8CE;
   --sh:none;--sh-lg:0 12px 32px -12px rgba(0,0,0,.8);
   color-scheme:dark;}}
 :root[data-theme="dark"]{
   --bg:#121214;--surface:#1B1B1F;--soft:#222227;--sunken:#2A2A30;--ink:#F6F6F8;--text:#DADADF;--muted:#A0A0AA;--line:#2D2D33;--line-2:#3C3C44;
-  --accent:#F2433A;--accent-ink:#FF8A83;--accent-soft:#3A1C1B;--on-accent:#FFFFFF;
+  --accent:#2BAA9E;--accent-ink:#7FD8CE;--accent-soft:#12302D;--on-accent:#FFFFFF;
   --peach:#3A1C1B;--peach-ink:#FF9A93;--mint:#18321F;--mint-ink:#8FD9A8;--lav:#26262C;--lav-ink:#C8C8D0;--butter:#38290B;--butter-ink:#F3CE82;--sky:#26262C;--sky-ink:#C8C8D0;--rose:#3A1C1B;--rose-ink:#FF9A93;
   --ok:#8FD9A8;--warn:#F3CE82;--bad:#FF9A93;--info:#C8C8D0;
-  --rail:#1B1B1F;--rail-fg:#C8C8D0;--rail-active-bg:#3A1C1B;--rail-active-fg:#FF9A93;
+  --rail:#1B1B1F;--rail-fg:#C8C8D0;--rail-active-bg:#12302D;--rail-active-fg:#7FD8CE;
   --sh:none;--sh-lg:0 12px 32px -12px rgba(0,0,0,.8);
   color-scheme:dark;}
 
@@ -42,7 +42,7 @@ h3{font-size:.9688rem;font-weight:600}
 .display{font-weight:700}
 :focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
 
-/* Buttons: solid red, no shadow, rounded rectangle */
+/* Buttons: solid teal, no shadow, rounded rectangle */
 .btn{height:44px;border-radius:12px;padding:0 20px;font-weight:600;box-shadow:none;background:var(--accent);color:var(--on-accent)}
 .btn:hover{filter:none;background:var(--accent-ink)}
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line-2)}
@@ -193,3 +193,6 @@ button.stat:hover{transform:none;border-color:var(--line-2);box-shadow:none}
   .stat{border-radius:12px}
 }
 .btn.outline-white{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);box-shadow:none}
+
+/* A button that cannot be used yet looks clearly switched off, not faded brand colour. */
+.btn:disabled,.btn[disabled]{background:var(--sunken);color:var(--muted);border-color:var(--line);cursor:not-allowed;opacity:1}

@@ -8,8 +8,13 @@ import { taka } from '../../lib/format';
 import { TYPES } from '../../lib/terms';
 import { EmailWithCode } from '../../components/CodeField';
 
-// Suggests the institution and its address while the name is typed (Bangladesh only).
-function useSuggestions(q) {
+const COUNTRIES = [
+  ['bd', 'Bangladesh'], ['in', 'India'], ['pk', 'Pakistan'], ['np', 'Nepal'], ['lk', 'Sri Lanka'], ['my', 'Malaysia'],
+  ['ae', 'United Arab Emirates'], ['sa', 'Saudi Arabia'], ['gb', 'United Kingdom'], ['us', 'United States'], ['ca', 'Canada'], ['au', 'Australia'],
+];
+
+// Suggests real schools, colleges and universities in the chosen country while the name is typed.
+function useSuggestions(q, country) {
   const [list, setList] = useState([]);
   const last = useRef('');
   useEffect(() => {
@@ -17,18 +22,19 @@ function useSuggestions(q) {
     if (text.length < 3) { setList([]); return undefined; }
     const t = setTimeout(() => {
       last.current = text;
-      api(`/public/places?q=${encodeURIComponent(text)}`).then((d) => { if (last.current === text) setList(d.places); }).catch(() => setList([]));
+      api(`/public/places?q=${encodeURIComponent(text)}&country=${country}`).then((d) => { if (last.current === text) setList(d.places); }).catch(() => setList([]));
     }, 450);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, country]);
   return [list, setList];
 }
 
 function Form({ plans }) {
   const [sp] = useSearchParams();
   const [f, setF] = useState({
-    type: '', name: '', shortName: '', city: '', address: '', contactName: '', designation: '', email: '', phone: '', students: '',
-    plan: sp.get('plan') || 'standard', cycle: sp.get('cycle') || 'monthly', mode: 'trial', method: 'bkash', trxId: '', payerNumber: '', message: '',
+    type: '', country: 'bd', name: '', shortName: '', city: '', address: '', contactName: '', designation: '', email: '', phone: '', students: '',
+    plan: sp.get('plan') || '', cycle: sp.get('cycle') || 'monthly', method: 'bkash', trxId: '', payerNumber: '', message: '',
+    listed: false, notListed: false, website: '', proof: '', proofName: '',
   });
   const [errs, setErrs] = useState({});
   const [err, setErr] = useState('');
@@ -36,20 +42,38 @@ function Form({ plans }) {
   const [done, setDone] = useState(null);
   const [emailCode, setEmailCode] = useState('');
   const [nameFocus, setNameFocus] = useState(false);
-  const [places, setPlaces] = useSuggestions(f.name);
+  const [places, setPlaces] = useSuggestions(f.listed ? '' : f.name, f.country);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const pickPlace = (p) => { setF({ ...f, name: p.name, city: p.city || f.city, address: p.address }); setPlaces([]); };
-  const plan = plans.plans.find((p) => p.key === f.plan);
+  // Typing a new name means it is no longer the institution picked from the list.
+  const setName = (e) => setF({ ...f, name: e.target.value, listed: false });
+  const pickPlace = (p) => {
+    const type = f.type || (p.kind === 'university' ? 'university' : p.kind === 'college' ? 'college' : p.kind ? 'school' : '');
+    setF({ ...f, type, name: p.name, city: p.city || f.city, address: p.address, listed: true, notListed: false });
+    setPlaces([]);
+  };
+  const portal = f.type === 'university' ? 'university' : 'k12';
+  const myPlans = plans.plans.filter((p) => p.portal === portal);
+  const plan = myPlans.find((p) => p.key === f.plan) || null;
   const price = plan && plan.prices[f.cycle];
-  const trial = f.mode === 'trial';
+  const custom = !!(plan && plan.custom);
+  function pickProof(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 1.5 * 1024 * 1024) { setErrs({ ...errs, proof: 'The file is too big. Use a file under 1.5 MB.' }); return; }
+    const r = new FileReader();
+    r.onload = () => setF((x) => ({ ...x, proof: r.result, proofName: file.name }));
+    r.readAsDataURL(file);
+  }
   const er = (k) => errs[k] && <span className="err">{errs[k]}</span>;
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true); setErr(''); setErrs({});
     try {
-      const body = { ...f, students: Number(f.students), trial, emailCode };
-      if (trial) { body.method = 'trial'; delete body.trxId; delete body.payerNumber; }
+      const body = { ...f, students: Number(f.students), emailCode };
+      delete body.notListed;
+      if (f.listed) { delete body.proof; delete body.website; }
+      if (custom) { delete body.trxId; delete body.payerNumber; delete body.method; }
       setDone(await api('/public/apply', { method: 'POST', body }));
       window.scrollTo(0, 0);
     } catch (ex) {
@@ -82,15 +106,20 @@ function Form({ plans }) {
         <h2><span className="n">1</span>Your institution</h2>
         <div className="typepick" role="group" aria-label="Type of institution">
           {TYPES.map((t) => (
-            <button type="button" key={t.key} aria-pressed={f.type === t.key} onClick={() => setF({ ...f, type: t.key })}>
+            <button type="button" key={t.key} aria-pressed={f.type === t.key} onClick={() => setF({ ...f, type: t.key, plan: (t.key === 'university') === (portal === 'university') ? f.plan : '' })}>
               <Icon name={t.icon} size={22} /><b>{t.label}</b><small>{t.blurb}</small>
             </button>
           ))}
         </div>
         {er('type')}
+        <div className="field"><label htmlFor="ap-country">Country</label>
+          <select id="ap-country" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value, listed: false })}>
+            {COUNTRIES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          </select>{er('country')}
+        </div>
         <div className="field suggest">
           <label htmlFor="ap-name">Full name of the institution</label>
-          <input id="ap-name" type="text" value={f.name} onChange={set('name')} placeholder="e.g. BRAC University" autoComplete="off"
+          <input id="ap-name" type="text" value={f.name} onChange={setName} placeholder="e.g. BRAC University" autoComplete="off"
             onFocus={() => setNameFocus(true)} onBlur={() => setTimeout(() => setNameFocus(false), 150)} aria-autocomplete="list" aria-controls="ap-places" />
           {nameFocus && places.length > 0 && (
             <ul className="suggest-list" id="ap-places" role="listbox">
@@ -100,9 +129,27 @@ function Form({ plans }) {
               ))}
             </ul>
           )}
-          <span className="hint">Start typing: we suggest the address for you.</span>
+          {f.listed
+            ? <span className="hint" style={{ color: 'var(--ok)' }}><Icon name="check" size={14} /> Found in the list of institutions.</span>
+            : <span className="hint">Start typing and pick your institution from the list. Only schools, colleges and universities are shown.</span>}
           {er('name')}
         </div>
+        {!f.listed && (
+          <label className="check-line" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6 }}>
+            <input type="checkbox" checked={f.notListed} onChange={(e) => setF({ ...f, notListed: e.target.checked })} />
+            My institution is not in the list
+          </label>
+        )}
+        {!f.listed && f.notListed && (
+          <div className="paybox" style={{ marginTop: 10 }}>
+            <b>Show us it is a real institution.</b> We check this by hand before your account opens.
+            <div className="field mt-s"><label htmlFor="ap-website">Official website</label><input id="ap-website" type="text" value={f.website} onChange={set('website')} placeholder="e.g. www.yourschool.edu.bd" />{er('website')}</div>
+            <div className="field"><label htmlFor="ap-proof">Proof document <span className="muted">(registration certificate, licence or official letter; PDF or photo, under 1.5 MB)</span></label>
+              <input id="ap-proof" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={pickProof} />
+              {f.proofName && <span className="hint">Attached: {f.proofName}</span>}{er('proof')}</div>
+          </div>
+        )}
+        {!f.listed && !f.notListed && (er('website') || er('proof'))}
         <div className="two">
           <div className="field"><label htmlFor="ap-city">City or district</label><input id="ap-city" type="text" value={f.city} onChange={set('city')} placeholder="e.g. Dhaka" />{er('city')}</div>
           <div className="field"><label htmlFor="ap-students">About how many students?</label><input id="ap-students" type="number" min="1" inputMode="numeric" value={f.students} onChange={set('students')} placeholder="e.g. 800" />{er('students')}</div>
@@ -119,33 +166,28 @@ function Form({ plans }) {
         </div>
         <EmailWithCode idPrefix="ap" email={f.email} setEmail={(v) => setF((x) => ({ ...x, email: v }))} code={emailCode} setCode={setEmailCode}
           emailError={errs.email} codeError={errs.emailCode} send={(email) => api('/public/apply/email-code', { method: 'POST', body: { email } })} />
-        <div className="field"><label htmlFor="ap-phone">Mobile number</label><input id="ap-phone" type="text" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="01712345678" autoComplete="tel" />{er('phone')}</div>
+        <div className="field"><label htmlFor="ap-phone">Mobile number</label><input id="ap-phone" type="text" inputMode="tel" value={f.phone} onChange={set('phone')} placeholder={f.country === 'bd' ? '01712345678' : '+14155550123'} autoComplete="tel" />{er('phone')}</div>
       </section>
 
       <section className="fsec">
         <h2><span className="n">3</span>Plan and payment</h2>
+        {!f.type && <p className="hint">Choose the type of institution first to see its plans.</p>}
         <div className="opt-list" role="group" aria-label="Plan">
-          {plans.plans.map((p) => (
+          {f.type && myPlans.map((p) => (
             <button type="button" key={p.key} className="opt" aria-pressed={f.plan === p.key} onClick={() => setF({ ...f, plan: p.key })}>
-              <span><b>{p.name}</b><small>{p.bestFor}. {p.limits.students ? `Up to ${p.limits.students} students` : 'Unlimited students'}</small></span>
-              <span className="pr">{taka(p.prices[f.cycle])}</span>
+              <span><b>{p.name}</b><small>{/\d/.test(p.bestFor) ? p.bestFor : `${p.bestFor}. ${p.limits.students ? `Up to ${p.limits.students.toLocaleString('en-IN')} students` : 'Unlimited students'}`}</small></span>
+              <span className="pr">{p.custom ? 'Custom' : taka(p.prices[f.cycle])}</span>
             </button>
           ))}
         </div>
         {er('plan')}
         <div className="field"><span className="label">Billing period</span>
           <div className="seg" role="group" aria-label="Billing period">
-            {plans.cycles.map((c) => <button type="button" key={c.key} aria-pressed={f.cycle === c.key} onClick={() => setF({ ...f, cycle: c.key })}>{c.name}{c.discount ? ` (save ${Math.round(c.discount * 100)}%)` : ''}</button>)}
+            {plans.cycles.map((c) => <button type="button" key={c.key} aria-pressed={f.cycle === c.key} onClick={() => setF({ ...f, cycle: c.key })}>{c.name}{c.months === 12 ? ' (2 months free)' : c.discount ? ` (save ${Math.round(c.discount * 100)}%)` : ''}</button>)}
           </div>
         </div>
-        <div className="field"><span className="label">How would you like to start?</span>
-          <div className="seg" role="group" aria-label="How to start">
-            <button type="button" aria-pressed={trial} onClick={() => setF({ ...f, mode: 'trial' })}>Free {plans.trialDays}-day trial</button>
-            <button type="button" aria-pressed={!trial} onClick={() => setF({ ...f, mode: 'pay' })}>Pay now</button>
-          </div>
-        </div>
-        {trial ? (
-          <div className="paybox"><b>No payment today.</b> You get {plans.trialDays} days to try {plan && plan.name}. Then renew from the Billing page with bKash or Nagad.</div>
+        {!plan ? null : custom ? (
+          <div className="paybox"><b>No payment now.</b> We will contact you to agree a price for {plan.name} and send an invoice.</div>
         ) : (
           <div className="paybox">
             <span className="muted">Amount to send</span>
@@ -170,8 +212,8 @@ function Form({ plans }) {
       </section>
 
       {err && <div className="alert" role="alert"><Icon name="info" size={18} /><span>{err}</span></div>}
-      <button className="btn lg mt" type="submit" disabled={busy}>{busy ? 'Sending…' : trial ? 'Start free trial' : `Send application and ${taka(price)} payment details`}</button>
-      <p className="hint center mt-s">Students and teachers never pay. By applying you agree that we may contact you about your application.</p>
+      <button className="btn lg mt" type="submit" disabled={busy}>{busy ? 'Sending…' : !plan || custom ? 'Send application' : `Send application and ${taka(price)} payment details`}</button>
+      <p className="hint center mt-s">Students, teachers and parents never pay. By applying you agree that we may contact you about your application.</p>
     </form>
   );
 }

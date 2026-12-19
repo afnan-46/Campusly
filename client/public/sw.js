@@ -1,6 +1,6 @@
 // Campusly service worker: keeps the app itself available offline.
 // Page data is saved by the app (per account), not here, so one person's data is never shown to another.
-const CACHE = 'campusly-shell-v1';
+const CACHE = 'campusly-shell-v2';
 const SHELL = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

@@ -3,7 +3,7 @@ import Icon from '../../components/Icon';
 import Modal, { FieldErr, FormAlert, useSave } from '../../components/Modal';
 import Credentials from '../../components/Credentials';
 import { Async } from '../../components/ui';
-import { api } from '../../lib/api';
+import { api, getToken } from '../../lib/api';
 import { useApi } from '../../lib/useApi';
 import { age, fmtDay, fmtStamp, taka } from '../../lib/format';
 import { typeLabel } from '../../lib/terms';
@@ -18,12 +18,19 @@ function Detail({ app, onClose, onChanged }) {
   const [note, setNote] = useState('');
   const [creds, setCreds] = useState(null);
   const [cur, setCur] = useState(app);
+  const [trialDays, setTrialDays] = useState(app.payment.method === 'invoice' ? '30' : '');
+  // The proof file needs the sign-in token, so it is fetched and opened in a new tab.
+  async function openProof() {
+    const r = await fetch(`/api/company/applications/${cur.id}/proof`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    if (!r.ok) return;
+    window.open(URL.createObjectURL(await r.blob()), '_blank', 'noopener');
+  }
   const open = ['new', 'reviewing'].includes(cur.status);
   const p = cur.payment;
   const post = (path, body, ok) => run(() => api(`/company/applications/${cur.id}/${path}`, { method: 'POST', body }), ok);
 
   async function approve() {
-    const d = await post('approve', {}, 'Approved. The institution and its admin are ready.');
+    const d = await post('approve', trialDays ? { trialDays: Number(trialDays) } : {}, 'Approved. The institution and its admin are ready.');
     if (d && d.admin) { setCreds(d.admin); setCur(d.application); onChanged(); }
   }
   async function reject() {
@@ -56,11 +63,22 @@ function Detail({ app, onClose, onChanged }) {
         </>
       )) : <button className="btn ghost" onClick={onClose}>Close</button>}>
       <FormAlert msg={msg} />
-      {mode === 'approve' && <div className="alert warn" role="status"><Icon name="info" size={18} /><span>This creates {cur.institution.name} on {cur.planName}{p.trial ? ' (free trial)' : ''} and an admin account for {cur.contact.name}. Make sure the {p.trial ? 'application looks right' : `payment ${p.trxId} arrived`}.</span></div>}
+      {mode === 'approve' && (
+        <>
+          <div className="alert warn" role="status"><Icon name="info" size={18} /><span>This creates {cur.institution.name} on {cur.planName} and an admin account for {cur.contact.name}. {p.method === 'invoice' ? 'This is a custom-price plan: give a free trial while you agree the price.' : `Make sure the payment ${p.trxId} arrived.`}{cur.needsCheck ? ' This institution was not in the list: open the proof file first.' : ''}</span></div>
+          <div className="field"><label htmlFor="td">Free trial days <span className="muted">(optional; leave empty to start the paid plan)</span></label>
+            <input id="td" type="number" min="1" max="90" value={trialDays} onChange={(e) => setTrialDays(e.target.value)} placeholder="e.g. 30" /></div>
+        </>
+      )}
       {mode === 'reject' && (
         <div className="field"><label htmlFor="rj">Reason (the institution can see this)</label><textarea id="rj" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Transaction ID not found in our bKash account." /></div>
       )}
       <div className="row-between"><h3>Status</h3><span className={`dotline ${stateOf(cur.status)[0]}`}>{stateOf(cur.status)[1]}</span></div>
+      {cur.needsCheck && (
+        <div className="alert warn mt-s" role="status"><Icon name="info" size={18} /><span><b>Not in the list of institutions.</b> Check the proof before approving.
+          {cur.website && <> Website: <a href={/^https?:/.test(cur.website) ? cur.website : `https://${cur.website}`} target="_blank" rel="noopener noreferrer">{cur.website}</a>.</>}
+          {cur.proof ? <> <button type="button" className="btn sm ghost" onClick={openProof}>Open proof ({cur.proof.fileName})</button></> : ' No proof file was sent.'}</span></div>
+      )}
       {cur.rejectReason && <p className="muted mt-xs">Reason: {cur.rejectReason}</p>}
       <dl className="detail-grid mt-s">
         <dt>Institution</dt><dd>{typeLabel(cur.institution.type)}, {cur.institution.city}{cur.institution.address ? `, ${cur.institution.address}` : ''}</dd>
@@ -69,7 +87,7 @@ function Detail({ app, onClose, onChanged }) {
         <dt>Email</dt><dd>{cur.contact.email}</dd>
         <dt>Phone</dt><dd>{cur.contact.phone}</dd>
         <dt>Plan</dt><dd>{cur.planName}, {cur.cycleName}</dd>
-        <dt>Payment</dt><dd>{p.trial ? 'Free trial, nothing to pay' : <>{taka(p.amount)} by {cur.methodLabel} from {p.payerNumber}<br />Transaction ID: <b className="mono">{p.trxId}</b></>}</dd>
+        <dt>Payment</dt><dd>{p.trial ? `Free trial${p.trialDays ? ` (${p.trialDays} days)` : ''}` : p.method === 'invoice' ? 'Custom price: agree it and send an invoice' : <>{taka(p.amount)} by {cur.methodLabel} from {p.payerNumber}<br />Transaction ID: <b className="mono">{p.trxId}</b></>}</dd>
         {cur.message && <><dt>Message</dt><dd>{cur.message}</dd></>}
       </dl>
       <h3 style={{ marginTop: 18 }}>Team notes</h3>
@@ -100,9 +118,9 @@ export default function Applications() {
             <tbody>
               {d.applications.map((a) => (
                 <tr key={a.id} className="click" tabIndex={0} onClick={() => setOpenApp(a)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenApp(a); }}>
-                  <td><b>{a.institution.name}</b><small>{a.code}, {typeLabel(a.institution.type)}, {a.institution.city}</small></td>
+                  <td><b>{a.institution.name}</b><small>{a.code}, {typeLabel(a.institution.type)}, {a.institution.city}{a.needsCheck ? ', needs a check' : ''}</small></td>
                   <td>{a.planName}<small>{a.cycleName}</small></td>
-                  <td>{a.payment.trial ? 'Free trial' : <>{taka(a.payment.amount)}<small>{a.methodLabel} {a.payment.trxId}</small></>}</td>
+                  <td>{a.payment.trial ? 'Free trial' : a.payment.method === 'invoice' ? 'Custom price' : <>{taka(a.payment.amount)}<small>{a.methodLabel} {a.payment.trxId}</small></>}</td>
                   <td className="nowrap">{age(a.createdAt)}</td>
                   <td><span className={`dotline ${stateOf(a.status)[0]}`}>{stateOf(a.status)[1]}</span></td>
                 </tr>

@@ -10,7 +10,7 @@ const { welcomeEmail } = require('../utils/welcome');
 const { HttpError, ah } = require('../utils/http');
 const { notify } = require('../utils/notify');
 const { instAccess } = require('../utils/users');
-const { planByKey, cycleByKey, METHOD_LABEL, addDays, PLANS } = require('../config/plans');
+const { planByKey, cycleByKey, METHOD_LABEL, addDays, PLANS, portalOf } = require('../config/plans');
 const {
   clean, EMAIL_RE, paymentOut, extendSubscription, approveApplication,
 } = require('../utils/company');
@@ -26,8 +26,11 @@ const notifyAdmins = (instId, text, link = '/billing') => adminsOf(instId).forEa
 function appOut(a) {
   const plan = planByKey(a.payment.plan);
   const cycle = cycleByKey(a.payment.cycle);
+  const { proof, ...rest } = a;
   return {
-    ...a,
+    ...rest,
+    proof: proof ? { fileName: proof.fileName, type: proof.type, size: proof.size } : null,
+    needsCheck: a.listed === false,
     planName: plan ? plan.name : '', cycleName: cycle ? cycle.name : '',
     methodLabel: METHOD_LABEL[a.payment.method] || '',
   };
@@ -137,10 +140,25 @@ router.post('/applications/:id/note', (req, res) => {
   res.json({ application: appOut(a) });
 });
 
-// POST /api/company/applications/:id/approve  Creates the institution and its first admin.
+// GET /api/company/applications/:id/proof  The proof file an unlisted institution sent.
+router.get('/applications/:id/proof', (req, res) => {
+  const a = findApp(req.params.id);
+  if (!a.proof) throw new HttpError(404, 'This application has no proof file.');
+  res.setHeader('Content-Type', a.proof.type);
+  res.setHeader('Content-Disposition', `inline; filename="${a.proof.fileName.replace(/[^\w.-]/g, '_')}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(Buffer.from(a.proof.data, 'base64'));
+});
+
+// POST /api/company/applications/:id/approve  { trialDays? }  Creates the institution and its first admin.
+// trialDays: start them on a free trial the team chose to give (needed for a custom-price plan until the invoice is paid).
 router.post('/applications/:id/approve', ah(async (req, res) => {
   const a = findApp(req.params.id);
   mustBeOpen(a);
+  const trialDays = Math.round(Number((req.body || {}).trialDays) || 0);
+  if (trialDays && !(trialDays >= 1 && trialDays <= 90)) throw new HttpError(400, 'A free trial can be 1 to 90 days.');
+  if (a.payment.method === 'invoice' && !trialDays) throw new HttpError(400, 'This is a custom-price plan. Give a free trial (for example 30 days) while the invoice is agreed.');
+  if (trialDays) Object.assign(a.payment, { trial: true, trialDays });
   if (store.db.institutions.some((i) => i.name.toLowerCase() === a.institution.name.toLowerCase())) {
     throw new HttpError(400, 'An institution with this name already exists. Reject this application or ask them to use their existing account.');
   }
@@ -210,6 +228,23 @@ router.post('/institutions/:id/extend', ownerOnly, (req, res) => {
   const base = i.subscription && new Date(i.subscription.endsAt) > new Date() ? i.subscription.endsAt : store.now();
   i.subscription = { ...(i.subscription || { plan: 'starter', cycle: 'monthly', startsAt: store.now() }), endsAt: addDays(base, days) };
   notifyAdmins(i.id, `Campusly extended ${i.name}'s plan by ${days} days.`);
+  store.save();
+  res.json({ institution: instOut(i) });
+});
+
+// POST /api/company/institutions/:id/trial  { plan, days }  Give a chosen institution a free trial (there is no automatic trial).
+router.post('/institutions/:id/trial', ownerOnly, (req, res) => {
+  const i = findInst(req.params.id);
+  const b = req.body || {};
+  const days = Math.round(Number(b.days));
+  const plan = planByKey(b.plan || (i.subscription || {}).plan);
+  const errs = {};
+  if (!(days >= 1 && days <= 90)) errs.days = 'A free trial can be 1 to 90 days.';
+  if (!plan) errs.plan = 'Choose a plan.';
+  else if (plan.portal !== portalOf(i.type)) errs.plan = 'Choose a plan made for this type of institution.';
+  if (Object.keys(errs).length) throw new HttpError(400, 'Please fix the highlighted fields.', errs);
+  extendSubscription(i, { plan: plan.key, cycle: 'monthly', trial: true, trialDays: days });
+  notifyAdmins(i.id, `Campusly gave ${i.name} a free ${days}-day trial of the ${plan.name} plan.`);
   store.save();
   res.json({ institution: instOut(i) });
 });

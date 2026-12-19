@@ -76,7 +76,7 @@ async function seedDatabase() {
   // ---------- University: East West University ----------
   institution({
     type: 'university', name: 'East West University', shortName: 'EWU', city: 'Dhaka', counter: 1044,
-    plan: 'premium', cycle: 'yearly', daysLeft: 214, paid: [[5, 'BK7H2M9XQ1', 'bkash', 'new']],
+    plan: 'uni_medium', cycle: 'yearly', daysLeft: 214, paid: [[5, 'BK7H2M9XQ1', 'bkash', 'new']],
     people: {
       f1: { role: 'faculty', name: 'Dr. Mahfuz Rahman', email: 'mahfuz.rahman@ewubd.edu', title: 'Associate Professor, CSE', room: 'Room 642',
         hours: [{ day: 0, start: '10:00', end: '11:20' }, { day: 2, start: '10:00', end: '11:20' }, { day: 3, start: '14:00', end: '15:00' }] },
@@ -249,13 +249,15 @@ async function seedDatabase() {
     contact: { name: 'Md. Anwar Hossain', designation: 'Vice Principal', email: 'vp@drmc.example.bd', phone: '01711223344' },
     students: 1200, message: 'We want to move appointments and complaints off paper.', notes: [],
     payment: { plan: 'standard', cycle: 'halfyear', trial: false, amount: priceFor('standard', 'halfyear'), method: 'bkash', trxId: 'BK2Q8W4N7D', payerNumber: '01711223344' },
+    listed: true,
   });
   db.applications.push({
     id: store.newId(), code: 'APP-1002', status: 'new', createdAt: ago(2),
     institution: { type: 'school', name: 'Shapla Kindergarten and School', shortName: 'SKS', city: 'Rajshahi', address: '' },
     contact: { name: 'Shirin Akter', designation: 'Head Teacher', email: 'head@shapla.example.bd', phone: '01855667788' },
     students: 240, message: '', notes: [],
-    payment: { plan: 'starter', cycle: 'monthly', trial: true, amount: priceFor('starter', 'monthly'), method: 'trial', trxId: null, payerNumber: null },
+    payment: { plan: 'starter', cycle: 'monthly', trial: false, amount: priceFor('starter', 'monthly'), method: 'nagad', trxId: 'NG5T2K8R4P', payerNumber: '01855667788' },
+    listed: false, website: 'www.shapla-school.example.bd', proof: null,
   });
 
   await store.save();

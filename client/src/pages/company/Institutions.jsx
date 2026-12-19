@@ -21,6 +21,9 @@ function Detail({ inst: first, owner, onClose }) {
   const [mode, setMode] = useState(null);
   const [text, setText] = useState('');
   const [adm, setAdm] = useState({ name: '', email: '' });
+  const [trial, setTrial] = useState({ plan: '', days: '14' });
+  const plansState = useApi('/public/plans');
+  const myPlans = plansState.data ? plansState.data.plans.filter((p) => p.portal === (i.type === 'university' ? 'university' : 'k12')) : [];
   const [creds, setCreds] = useState(null);
   const [s, label] = stateOf(i);
   const post = (path, body, ok) => run(() => api(`/company/institutions/${i.id}/${path}`, { method: 'POST', body }), ok);
@@ -55,6 +58,10 @@ function Detail({ inst: first, owner, onClose }) {
             <div className="inline"><button className="btn sm" disabled={busy} onClick={() => go('suspend', { reason: text }, 'Access paused.')}>Pause access</button><button className="btn sm ghost" onClick={() => setMode(null)}>Cancel</button></div></div>)}
           {mode === 'extend' && (<div className="field"><label htmlFor="ex">Add how many days?</label><input id="ex" type="number" min="1" max="365" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. 7" />
             <div className="inline"><button className="btn sm" disabled={busy} onClick={() => go('extend', { days: Number(text) }, 'Plan extended.')}>Extend plan</button><button className="btn sm ghost" onClick={() => setMode(null)}>Cancel</button></div></div>)}
+          {mode === 'trial' && (<div className="field"><span className="label">Give a free trial</span>
+            <div className="two"><div><select value={trial.plan} onChange={(e) => setTrial({ ...trial, plan: e.target.value })} aria-label="Plan"><option value="">Choose a plan</option>{myPlans.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select><FieldErr errs={errs} k="plan" /></div>
+              <div><input type="number" min="1" max="90" value={trial.days} onChange={(e) => setTrial({ ...trial, days: e.target.value })} aria-label="Days" placeholder="Days" /><FieldErr errs={errs} k="days" /></div></div>
+            <div className="inline"><button className="btn sm" disabled={busy} onClick={() => go('trial', { plan: trial.plan, days: Number(trial.days) }, 'Free trial started.')}>Start free trial</button><button className="btn sm ghost" onClick={() => setMode(null)}>Cancel</button></div></div>)}
           {mode === 'admin' && (<div className="field"><span className="label">Add another admin</span>
             <div className="two"><div><input type="text" value={adm.name} onChange={(e) => setAdm({ ...adm, name: e.target.value })} placeholder="Full name" aria-label="Admin name" /><FieldErr errs={errs} k="name" /></div>
               <div><input type="text" value={adm.email} onChange={(e) => setAdm({ ...adm, email: e.target.value })} placeholder="Email" aria-label="Admin email" /><FieldErr errs={errs} k="email" /></div></div>
@@ -65,6 +72,7 @@ function Detail({ inst: first, owner, onClose }) {
                 ? <button className="btn sm" disabled={busy} onClick={() => go('reactivate', {}, 'Access restored.')}>Restore access</button>
                 : <button className="btn sm danger" onClick={() => setMode('suspend')}>Pause access</button>}
               <button className="btn sm ghost" onClick={() => setMode('extend')}>Give extra days</button>
+              <button className="btn sm ghost" onClick={() => setMode('trial')}>Give a free trial</button>
               <button className="btn sm ghost" onClick={() => setMode('admin')}>Add an admin</button>
             </div>
           )}

@@ -200,6 +200,7 @@ async function ensureDemoExtras() {
   added += await ensureResultsDemo(pw);
   added += await ensureRegistrationDemo(pw);
   added += ensureHubDemo();
+  added += await ensureK12Demo(pw);
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);
@@ -473,6 +474,46 @@ function ensureHubDemo() {
       { text: '(x + 3)² = ?', options: ['x² + 9', 'x² + 6x + 9', 'x² + 3x + 9'], answer: 1, points: 1 },
       { text: 'a² − b² = ?', options: ['(a − b)²', '(a + b)(a − b)', 'a² + b²'], answer: 1, points: 1 },
     ], attempts: [] }, 20);
+  }
+  return added;
+}
+
+// Sunrise High School: class teacher, routine, two weeks of attendance, a guardian account and a leave application.
+async function ensureK12Demo(pw) {
+  const db = store.db;
+  const shs = db.institutions.find((i) => i.shortName === 'SHS' && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+  if (!shs || shs.demoK12) return 0;
+  shs.demoK12 = true;
+  let added = 0;
+  const by = (k) => db.users.find((u) => u.institutionId === shs.id && (u.email === k || u.sid === k));
+  const rokeya = by('rokeya@sunrise.edu.bd');
+  const sci = db.courses.find((c) => c.institutionId === shs.id && c.code === 'SCI-8');
+  shs.classTeachers = { ...(shs.classTeachers || {}), 'Class 8': rokeya ? rokeya.id : null };
+  const P = [['09:00', '09:45'], ['09:50', '10:35'], ['10:40', '11:25'], ['11:45', '12:30'], ['12:35', '13:20']];
+  const subj = { M: ['Mathematics', rokeya && rokeya.id], S: ['General Science', sci && sci.facultyId], E: ['English', null], B: ['Bangla', null], R: ['Religion', null], I: ['ICT', null] };
+  const plan = { Sat: 'MSEBR', Sun: 'BMSEI', Mon: 'MESBR', Tue: 'SMBEI', Wed: 'EMSBR', Thu: 'MBSE' };
+  const periods = [];
+  Object.entries(plan).forEach(([day, row]) => row.split('').forEach((k, i) => periods.push({ day, start: P[i][0], end: P[i][1], subject: subj[k][0], teacherId: subj[k][1] || null, room: 'Room 8A' })));
+  shs.routines = { ...(shs.routines || {}), 'Class 8': periods };
+  const kids = db.users.filter((u) => u.institutionId === shs.id && u.role === 'student' && u.dept === 'Class 8');
+  const ayan = by('8A-07');
+  // Two weeks of attendance (Sun–Thu and Sat), Ayan absent twice.
+  for (let d = 14; d >= 1; d -= 1) {
+    const date = new Date(Date.now() + 6 * 3600e3 - d * 86400e3);
+    if (date.getUTCDay() === 5) continue;
+    const iso = date.toISOString().slice(0, 10);
+    const marks = {};
+    kids.forEach((k, i) => { marks[k.id] = (k === ayan && (d === 3 || d === 9)) ? 'A' : (i === 1 && d === 6) ? 'T' : 'P'; });
+    db.attendance.push({ id: store.newId(), institutionId: shs.id, group: 'Class 8', date: iso, marks, by: rokeya ? rokeya.id : null, at: ago(d * 24), smsSent: [] });
+    added += 1;
+  }
+  if (ayan && !by('guardian@sunrise.edu.bd')) {
+    const parent = { id: store.newId(), institutionId: shs.id, role: 'parent', status: 'active', isDemo: true, emailVerified: true, createdAt: ago(300), passwordHash: await pw('parent'),
+      name: 'Mahbub Chowdhury', email: 'guardian@sunrise.edu.bd', phone: '+8801711000807', childIds: [ayan.id], relations: { [ayan.id]: 'Father' } };
+    db.users.push(parent);
+    const day = (n) => new Date(Date.now() + 6 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+    db.leaves.push({ id: store.newId(), institutionId: shs.id, studentId: ayan.id, studentName: ayan.name, group: 'Class 8', from: day(2), to: day(3), reason: 'Family wedding in Sylhet.', byId: parent.id, byName: parent.name, status: 'pending', createdAt: ago(5) });
+    added += 2;
   }
   return added;
 }

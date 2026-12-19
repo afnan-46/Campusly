@@ -4,7 +4,7 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 export const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const STEPS = ['Submitted', 'Acknowledged', 'In progress', 'Resolved'];
 export const STEP_COLOR = { Submitted: '#B6B2AB', Acknowledged: '#E3A84C', 'In progress': '#5E9BC8', Resolved: '#5CA883' };
-export const ROLE_LABEL = { student: 'Student', faculty: 'Faculty', staff: 'Office staff', admin: 'Admin', superadmin: 'Campusly owner', company: 'Campusly staff' };
+export const ROLE_LABEL = { student: 'Student', faculty: 'Faculty', staff: 'Office staff', admin: 'Admin', parent: 'Guardian', superadmin: 'Campusly owner', company: 'Campusly staff' };
 
 export const pad = (n) => String(n).padStart(2, '0');
 export const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

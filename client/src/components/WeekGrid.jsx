@@ -42,7 +42,7 @@ export default function WeekGrid({ sections = [], personal = [], onPick }) {
             {sections.flatMap((s) => s.meetings.filter((m) => m.day === d).map((m, k) => (
               <button key={`${s.id}${k}`} type="button" className={`wk-blk ${color[s.code]}`} style={{ top: `${pct(m.start)}%`, height: `${pct(m.end) - pct(m.start)}%` }}
                 onClick={onPick ? () => onPick(s) : undefined} tabIndex={onPick ? 0 : -1}>
-                <b>{s.code}.{s.sec}</b><small>{fmtTime(m.start)}</small><small>{s.room || s.modeLabel}</small>
+                <b>{s.label || `${s.code}.${s.sec}`}</b><small>{fmtTime(m.start)}</small><small>{s.room || s.modeLabel}</small>
               </button>
             )))}
           </div>

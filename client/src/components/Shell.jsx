@@ -27,11 +27,17 @@ function navFor(user, t) {
   if (t.inst === 'university' && (user.registrarDepts || []).length) extra.push(['/registrar', 'Registrar desk', 'Registrar', 'grid']);
   // CourseHub (universities) / ClassHub (schools and colleges) for students and teachers.
   if (role === 'student' || role === 'faculty') extra.unshift(['/hub', t.inst === 'university' ? 'CourseHub' : 'ClassHub', t.inst === 'university' ? 'CourseHub' : 'ClassHub', 'course']);
+  // Schools and colleges: attendance and leave for teachers, the day's overview for the principal, the class page for students.
+  if (t.inst !== 'university') {
+    if (role === 'faculty') extra.unshift(['/attendance', 'Attendance', 'Attendance', 'check', 1], ['/leaves', 'Leave applications', 'Leave', 'cal']);
+    if (role === 'admin') extra.unshift(['/today', 'Today at school', 'Today', 'chart'], ['/leaves', 'Leave applications', 'Leave', 'cal']);
+    if (role === 'student') extra.unshift(['/class', 'My class', 'My class', 'school'], ['/leaves', 'Leave', 'Leave', 'cal']);
+  }
   const resultsLabel = t.inst === 'university' ? 'Grades' : 'Results';
   if (f.results && role === 'student') extra.push(['/results', `My ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && (role === 'admin' || duties.includes('results'))) extra.push(['/results', resultsLabel, resultsLabel, 'award']);
-  if (f.notices && role !== 'student') extra.push(['/notices', 'Notice board', 'Notices', 'notice']);
+  if (f.notices && role !== 'student' && role !== 'parent') extra.push(['/notices', 'Notice board', 'Notices', 'notice']);
   if (duties.includes('accounts')) extra.push(['/accounts', 'Account support', 'Accounts', 'lock']);
   if (duties.includes('holds')) extra.push(['/holds', 'Message holds', 'Holds', 'pause']);
   // Settings stays last.
@@ -46,6 +52,7 @@ function baseNav(role, t) {
     staff: [['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart', 1], ['/settings', 'Settings', 'Settings', 'settings']],
     admin: [['/', 'Overview', 'Home', 'home', 1], ['/people', 'People', 'People', 'users', 1], ['/courses', t.courses, t.courses, 'course'], ['/join-codes', 'Class codes', 'Codes', 'key'], ['/offices', 'Offices', 'Offices', 'building'],
       ['/queue', 'Reports', 'Reports', 'inbox', 1], ['/messages', 'Messages', 'Messages', 'chat', 1], ['/insights', 'Insights', 'Insights', 'chart'], ['/billing', 'Billing', 'Billing', 'wallet'], ['/sms-log', 'SMS log', 'SMS', 'send'], ['/settings', 'Settings', 'Settings', 'settings']],
+    parent: [['/', 'Home', 'Home', 'home', 1], ['/leaves', 'Leave', 'Leave', 'cal', 1], ['/notices', 'Notices', 'Notices', 'notice', 1], ['/settings', 'Settings', 'Settings', 'settings', 1]],
     company: [['/', 'Overview', 'Home', 'home', 1], ['/applications', 'Applications', 'Inbox', 'inbox', 1], ['/institutions', 'Institutions', 'Schools', 'university', 1], ['/payments', 'Payments', 'Payments', 'wallet', 1], ['/team', 'Team', 'Team', 'users'], ['/account', 'My account', 'Account', 'key']],
   }[role === 'superadmin' ? 'company' : role];
 }
@@ -59,6 +66,7 @@ function titleFor(path, role, t) {
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
+    '/attendance': 'Attendance', '/leaves': 'Leave applications', '/today': 'Today at school', '/class': 'My class',
     '/hub': t.inst === 'university' ? 'CourseHub' : 'ClassHub', '/registration': 'Course registration', '/audit': 'Degree audit', '/registrar': 'Registrar desk',
     '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',
     '/results': t.inst === 'university' ? (role === 'student' ? 'My grades' : 'Grades') : (role === 'student' ? 'My results' : 'Results'),

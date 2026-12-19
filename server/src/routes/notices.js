@@ -26,6 +26,8 @@ function audienceLabel(n, inst) {
   return `Everyone at ${inst.shortName}`;
 }
 function seesIt(u, n) {
+  // Guardians see what their children see.
+  if (u.role === 'parent') return (u.childIds || []).map((id) => store.userById(id)).filter(Boolean).some((c) => seesIt(c, n));
   if (u.role !== 'student') return true;
   if (n.audience.kind === 'all') return true;
   if (n.audience.kind === 'group') return u.dept === n.audience.group;
@@ -45,13 +47,13 @@ router.get('/', (req, res) => {
   const groups = u.role === 'admin' || u.role === 'staff' ? req.inst.groups : [];
   const courses = u.role === 'faculty' ? store.db.courses.filter((c) => c.institutionId === u.institutionId && c.facultyId === u.id).map((c) => c.code)
     : u.role === 'admin' || u.role === 'staff' ? store.db.courses.filter((c) => c.institutionId === u.institutionId).map((c) => c.code) : [];
-  res.json({ notices: list.slice(0, 50).map((n) => out(req, n)), canPost: u.role !== 'student', canPostAll: u.role === 'admin' || u.role === 'staff', groups, courses });
+  res.json({ notices: list.slice(0, 50).map((n) => out(req, n)), canPost: u.role !== 'student' && u.role !== 'parent', canPostAll: u.role === 'admin' || u.role === 'staff', groups, courses });
 });
 
 // POST /api/notices  { title, body, audience: { kind: all|group|course, group?, code? }, until?, pinned? }
 router.post('/', (req, res) => {
   const u = req.user;
-  if (u.role === 'student') throw new HttpError(403, 'Students cannot post notices.');
+  if (u.role === 'student' || u.role === 'parent') throw new HttpError(403, 'Only teachers and offices post notices.');
   const b = req.body || {};
   const errs = {};
   const title = clean(b.title, 90);

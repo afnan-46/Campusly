@@ -1,0 +1,30 @@
+/* Schools and colleges: attendance, guardians, family page */
+.k-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.k-class{display:flex;flex-direction:column;gap:3px;text-align:left;padding:14px 16px;border:1px solid var(--line);cursor:pointer;color:var(--ink)}
+.k-class.on{border-color:var(--accent);background:var(--accent-soft)}
+.k-sheet{list-style:none;margin:10px 0 0;padding:0;border:1px solid var(--line);overflow:hidden}
+.k-sheet li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.k-sheet li:first-child{border-top:0}
+.k-sheet li.m-A{background:var(--peach)}
+.k-roll{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.8125rem}
+.k-name small{display:block}
+.k-marks{display:flex;gap:4px}
+.k-m{width:38px;height:38px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface);font-weight:700;color:var(--muted);cursor:pointer}
+.k-m.on.P{background:var(--ok);border-color:var(--ok);color:#fff}
+.k-m.on.A{background:var(--bad);border-color:var(--bad);color:#fff}
+.k-m.on.T{background:var(--warn);border-color:var(--warn);color:#fff}
+.k-m.on.L{background:#1F5FA0;border-color:#1F5FA0;color:#fff}
+.k-savebar{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;z-index:2}
+@media (min-width:900px){.k-savebar{bottom:12px}}
+.k-guard{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.k-g{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px;margin-top:6px;border-top:1px solid var(--line)}
+.k-kid{display:flex;gap:12px;align-items:center}
+.k-days{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.k-day{width:40px;border-radius:10px;padding:4px 0;text-align:center;font-weight:700;font-size:.8125rem;background:var(--mint);color:var(--mint-ink)}
+.k-day small{display:block;font-weight:500;font-size:.625rem;opacity:.8}
+.k-day.m-A{background:var(--peach);color:var(--bad)}.k-day.m-T{background:var(--butter);color:var(--butter-ink)}.k-day.m-L{background:var(--sky);color:var(--sky-ink)}
+.k-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.k-stats .stat b{display:block;font-size:1.6rem;color:var(--ink);margin-top:4px}
+.k-rt{display:grid;gap:6px}
+.k-rtrow{display:grid;grid-template-columns:80px 100px 100px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center}
+@media (max-width:640px){.k-rtrow{grid-template-columns:1fr 1fr 1fr;}}

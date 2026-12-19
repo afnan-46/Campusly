@@ -52,6 +52,7 @@ function toPublic(u) {
   if (u.role === 'student') {
     Object.assign(out, { sid: u.sid, dept: u.dept, advisorId: u.advisorId || null, courses: u.courses || [] });
   }
+  if (u.role === 'parent') Object.assign(out, { children: (u.childIds || []).map((id) => store.userById(id)).filter(Boolean).map((c) => ({ id: c.id, name: c.name, sid: c.sid, group: c.dept })) });
   if (u.role === 'faculty') Object.assign(out, { title: u.title || '', room: u.room || '', hours: u.hours || [] });
   if (u.role === 'staff') Object.assign(out, { title: u.title || '', office: u.office, isAdmin: false });
   if (u.role === 'admin') Object.assign(out, { title: u.title || 'Administrator', isAdmin: true });

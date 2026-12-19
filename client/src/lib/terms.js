@@ -27,5 +27,5 @@ export const typeLabel = (type) => (TYPES.find((x) => x.key === type) || {}).lab
 export const termsFor = (type) => TERMS[type] || TERMS.university;
 
 export const roleLabel = (role, t) => ({
-  student: 'Student', faculty: t.teacher, staff: 'Office staff', admin: 'Admin', superadmin: 'Campusly owner', company: 'Campusly staff',
+  student: 'Student', faculty: t.teacher, staff: 'Office staff', admin: 'Admin', parent: 'Guardian', superadmin: 'Campusly owner', company: 'Campusly staff',
 }[role] || role);

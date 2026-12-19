@@ -17,9 +17,9 @@ const { normalisePhone, setPhone } = require('../utils/sms');
 const { TERMS } = require('../config/terms');
 
 const router = express.Router();
-const ROLES = ['student', 'faculty', 'staff', 'admin'];
-const roleLabel = (role, t) => ({ student: 'Student', faculty: t.teacher, staff: 'Office staff', admin: 'Admin' }[role]);
-const DEMO_PASSWORDS = { student: 'student123', faculty: 'faculty123', staff: 'staff123', admin: 'admin123' };
+const ROLES = ['student', 'faculty', 'staff', 'admin', 'parent'];
+const roleLabel = (role, t) => ({ student: 'Student', faculty: t.teacher, staff: 'Office staff', admin: 'Admin', parent: 'Guardian' }[role]);
+const DEMO_PASSWORDS = { student: 'student123', faculty: 'faculty123', staff: 'staff123', admin: 'admin123', parent: 'parent123' };
 const demoMode = () => String(process.env.DEMO_MODE).toLowerCase() !== 'false';
 const SID_RE = /^[A-Za-z0-9][A-Za-z0-9\-/. ]{1,23}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -478,7 +478,7 @@ router.get('/demo-accounts', (req, res) => {
   if (req.query.role === 'company' || req.query.role === 'superadmin') return res.json({ enabled: false, accounts: [] });
   // Without an institution: a few accounts from each, for the sign-in page's demo list.
   if (!req.query.institution) {
-    const pick = ['admin', 'faculty', 'student', 'staff'];
+    const pick = ['admin', 'faculty', 'student', 'staff', 'parent'];
     const groups = store.db.institutions.filter((i) => store.db.users.some((u) => u.institutionId === i.id && u.isDemo)).map((i) => ({
       institution: instPublic(i),
       accounts: pick.map((role) => store.db.users.find((u) => u.institutionId === i.id && u.role === role && u.isDemo)).filter(Boolean)

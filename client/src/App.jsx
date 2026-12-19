@@ -45,6 +45,7 @@ import Registration from './pages/student/Registration';
 import Registrar from './pages/office/Registrar';
 import AccountCenter from './pages/student/AccountCenter';
 import DegreeAudit from './pages/student/DegreeAudit';
+import { HubList, HubCourse } from './pages/shared/Hub';
 import { Privacy, Terms } from './pages/public/Legal';
 
 function RoleRoutes({ role, uni }) {
@@ -104,6 +105,8 @@ function RoleRoutes({ role, uni }) {
     <Route element={<Shell />}>
       <Route path="/" element={role === 'student' ? (uni ? <AccountCenter /> : <StudentHome />) : <FacultyHome />} />
       {role === 'student' && uni && <Route path="/audit" element={<DegreeAudit />} />}
+      <Route path="/hub" element={<HubList />} />
+      <Route path="/hub/:code" element={<HubCourse />} />
       {role === 'student' && <Route path="/advisor" element={<Advisor />} />}
       {role === 'student' && <Route path="/instructors" element={<Instructors />} />}
       {role === 'student' && <Route path="/appointments" element={<Appointments />} />}

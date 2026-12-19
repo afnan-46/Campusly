@@ -199,6 +199,7 @@ async function ensureDemoExtras() {
   }
   added += await ensureResultsDemo(pw);
   added += await ensureRegistrationDemo(pw);
+  added += ensureHubDemo();
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);
@@ -424,6 +425,55 @@ async function ensureRegistrationDemo(pw) {
   ] } };
   const sharmin = find('2024-3-60-019');
   if (sharmin) sharmin.regHolds = [{ id: store.newId(), kind: 'documents', reason: 'Submit your HSC certificate copy to the Registrar Office.', by: 'Shahana Parvin', at: ago(30) }];
+  return added;
+}
+
+// CourseHub (EWU CSE347) and ClassHub (Sunrise Class 8 Mathematics) sample content.
+function ensureHubDemo() {
+  const db = store.db;
+  let added = 0;
+  const day = (d, h = 23) => { const x = new Date(Date.now() + d * 86400e3); x.setHours(h, 59, 0, 0); return x.toISOString(); };
+  const put = (inst, course, by, kind, extra, hoursAgo) => {
+    db.hub.push({ id: store.newId(), institutionId: inst.id, course, kind, body: '', link: '', unit: '', pinned: false, authorId: by.id, createdAt: ago(hoursAgo), ...extra });
+    added += 1;
+  };
+  const demo = (short) => db.institutions.find((i) => i.shortName === short && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+  const ewu = demo('EWU');
+  const by = (inst, email) => db.users.find((u) => u.institutionId === inst.id && u.email === email);
+  const sid = (inst, k) => db.users.find((u) => u.institutionId === inst.id && u.sid === k);
+  if (ewu && !ewu.demoHub && by(ewu, 'mahfuz.rahman@ewubd.edu')) {
+    ewu.demoHub = true;
+    const t = by(ewu, 'mahfuz.rahman@ewubd.edu');
+    const n = sid(ewu, '2023-1-60-145');
+    const a = sid(ewu, '2022-3-60-021');
+    put(ewu, 'CSE347', t, 'post', { title: 'Project demo moved to Thursday', body: 'Group project demos are on Thursday, 10:30 in Room 431. Bring your report printed and your slides on a pen drive.', pinned: true }, 8);
+    put(ewu, 'CSE347', t, 'content', { unit: 'Week 1', title: 'Introduction to systems analysis', body: 'What a system is, the SDLC and the role of the analyst. Read chapter 1 before class.', link: 'https://en.wikipedia.org/wiki/Systems_analysis' }, 900);
+    put(ewu, 'CSE347', t, 'content', { unit: 'Week 3', title: 'Requirements: interviews and use cases', body: 'How to gather requirements, write use cases and draw a use case diagram.' }, 700);
+    put(ewu, 'CSE347', t, 'content', { unit: 'Week 6', title: 'Data flow diagrams', body: 'Context diagram, level-0 and level-1 DFDs. Practice sheet at the end.' }, 400);
+    put(ewu, 'CSE347', t, 'task', { title: 'Assignment 2: DFD for a library system', body: 'Draw the context diagram and the level-0 DFD for a university library. Hand in a PDF link.', due: day(4), points: 10,
+      submissions: n ? [{ studentId: n.id, text: 'My diagrams are in the PDF.', link: 'https://drive.google.com/file/d/example', at: ago(20), late: false, score: null, feedback: '' }] : [] }, 120);
+    put(ewu, 'CSE347', t, 'task', { title: 'Assignment 1: Use case diagram', body: 'Use case diagram for an online food ordering app.', due: day(-20), points: 10,
+      submissions: [n, a].filter(Boolean).map((s, i) => ({ studentId: s.id, text: 'Submitted.', link: '', at: ago(500), late: false, score: [9, 7][i], feedback: ['Clear and complete.', 'Missing the admin actor.'][i] })) }, 600);
+    put(ewu, 'CSE347', t, 'quiz', { title: 'Quiz 1: SDLC basics', minutes: 10, questions: [
+      { text: 'Which phase comes first in the SDLC?', options: ['Design', 'Planning', 'Testing', 'Maintenance'], answer: 1, points: 2 },
+      { text: 'A use case describes…', options: ['How the database is stored', 'What a user does with the system', 'The network layout'], answer: 1, points: 2 },
+      { text: 'A context diagram shows the system as…', options: ['Many processes', 'One single process', 'A list of tables'], answer: 1, points: 1 },
+    ], attempts: a ? [{ studentId: a.id, answers: [1, 1, 0], score: 4, at: ago(30) }] : [] }, 72);
+    put(ewu, 'CSE347', n || t, 'thread', { title: 'Can our group use a different case study?', body: 'Sir, can we analyse our university\'s canteen system instead of the library?',
+      replies: [{ id: store.newId(), userId: t.id, body: 'Yes, as long as it has at least 3 external entities. Tell me your group number.', at: ago(10) }] }, 14);
+  }
+  const shs = demo('SHS');
+  if (shs && !shs.demoHub && by(shs, 'rokeya@sunrise.edu.bd')) {
+    shs.demoHub = true;
+    const t = by(shs, 'rokeya@sunrise.edu.bd');
+    put(shs, 'MATH-8', t, 'post', { title: 'Class test on Thursday', body: 'Chapter 3 (algebraic expressions). Bring your geometry box.', pinned: true }, 6);
+    put(shs, 'MATH-8', t, 'content', { unit: 'Chapter 3', title: 'Algebraic expressions: class note', body: '(a + b)² = a² + 2ab + b²\n(a − b)² = a² − 2ab + b²\na² − b² = (a + b)(a − b)\nPractise exercise 3.1, questions 1 to 10.' }, 50);
+    put(shs, 'MATH-8', t, 'task', { title: 'Homework: Exercise 3.1 (Q 1–10)', body: 'Do it in your homework copy. Write the answers here or bring the copy on Sunday.', due: day(2), points: null, submissions: [] }, 26);
+    put(shs, 'MATH-8', t, 'quiz', { title: 'Class test practice: Chapter 3', minutes: 15, questions: [
+      { text: '(x + 3)² = ?', options: ['x² + 9', 'x² + 6x + 9', 'x² + 3x + 9'], answer: 1, points: 1 },
+      { text: 'a² − b² = ?', options: ['(a − b)²', '(a + b)(a − b)', 'a² + b²'], answer: 1, points: 1 },
+    ], attempts: [] }, 20);
+  }
   return added;
 }
 

@@ -25,6 +25,8 @@ function navFor(user, t) {
   const extra = [];
   // Universities: course registration for students; the registrar desk for registrars (central or a department's).
   if (t.inst === 'university' && (user.registrarDepts || []).length) extra.push(['/registrar', 'Registrar desk', 'Registrar', 'grid']);
+  // CourseHub (universities) / ClassHub (schools and colleges) for students and teachers.
+  if (role === 'student' || role === 'faculty') extra.unshift(['/hub', t.inst === 'university' ? 'CourseHub' : 'ClassHub', t.inst === 'university' ? 'CourseHub' : 'ClassHub', 'course']);
   const resultsLabel = t.inst === 'university' ? 'Grades' : 'Results';
   if (f.results && role === 'student') extra.push(['/results', `My ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
   if (f.results && role === 'faculty') extra.push(['/results', `Enter ${resultsLabel.toLowerCase()}`, resultsLabel, 'award']);
@@ -57,7 +59,7 @@ function titleFor(path, role, t) {
     '/people': 'People', '/courses': t.courses, '/offices': 'Offices and report routing', '/settings': 'Settings', '/account': 'My account',
     '/join-codes': 'Class codes', '/billing': 'Plan and billing', '/applications': 'Applications', '/institutions': 'Institutions',
     '/payments': 'Payments', '/team': 'Team', '/sms-log': 'SMS log', '/messages': 'Messages',
-    '/registration': 'Course registration', '/audit': 'Degree audit', '/registrar': 'Registrar desk',
+    '/hub': t.inst === 'university' ? 'CourseHub' : 'ClassHub', '/registration': 'Course registration', '/audit': 'Degree audit', '/registrar': 'Registrar desk',
     '/accounts': 'Account support', '/holds': 'Message holds', '/notices': 'Notice board',
     '/results': t.inst === 'university' ? (role === 'student' ? 'My grades' : 'Grades') : (role === 'student' ? 'My results' : 'Results'),
   }[path] || '';
@@ -176,7 +178,7 @@ export default function Shell() {
       <div className="main">
         {!online && <div className="offline-bar" role="status"><Icon name="offline" size={15} />You are offline. You can read pages you opened before.{queued ? ` ${queued} saved ${queued === 1 ? 'item' : 'items'} will be sent when you are back.` : ''}</div>}
         <header className="topbar">
-          <div><div className="crumb">{isCompany ? 'Campusly company portal' : inst ? `${inst.name}, ${role.toLowerCase()}` : ''}</div><h1>{titleFor(loc.pathname, user.role, t)}</h1></div>
+          <div><div className="crumb">{isCompany ? 'Campusly company portal' : inst ? `${inst.name}, ${role.toLowerCase()}` : ''}</div><h1>{titleFor(loc.pathname.startsWith('/hub/') ? '/hub' : loc.pathname, user.role, t)}</h1></div>
           <div className="top-actions">
             <span className="datechip">{shortDate()}</span>
             <button className="icon-btn" data-bell onClick={bell} aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`} aria-expanded={open}>

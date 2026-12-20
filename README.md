@@ -20,7 +20,7 @@
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-Express-339933">
   <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-Atlas-47A248">
   <img alt="Expo" src="https://img.shields.io/badge/Phone%20app-Expo-000020">
-  <img alt="Tests" src="https://img.shields.io/badge/server%20tests-86%20passing-2ea44f">
+  <img alt="Tests" src="https://img.shields.io/badge/server%20tests-87%20passing-2ea44f">
 </p>
 
 <p align="center">
@@ -209,7 +209,7 @@ To publish new code: push to GitHub, then in Render choose **Manual Deploy → D
 
 | Check | Result |
 |---|---|
-| Server tests: `npm test --prefix server` (registration and Schedule Builder, degree audit, CourseHub/ClassHub, attendance, guardians, leave, fees, online payment, sign-in, messages, results, security) | 86 of 86 |
+| Server tests: `npm test --prefix server` (registration and Schedule Builder, degree audit, CourseHub/ClassHub, attendance, guardians, leave, fees, online payment, sign-in, messages, results, security) | 87 of 87 |
 | Website build: `npm run build` | No errors |
 | Phone app API check: `npm run check-api` in `mobile` | All OK |
 | Phone app logic tests: `npm test` in `mobile` | 15 of 15 |

@@ -12,11 +12,12 @@ export default function AccountCenter() {
   const { user } = useApp();
   const nav = useNavigate();
   const st = useApi('/account/center');
+  const hub = useApi('/hub');
   const f = (user.institution && user.institution.features) || {};
   const tiles = [
     ['/registration', 'Schedule Builder', 'Plan a timetable with no clash and register', 'grid'],
     ['/audit', 'Degree Audit', 'What you have done and what is left', 'check'],
-    ['/coursehub', 'CourseHub', 'Your classes: content, assignments, quizzes', 'course'],
+    ['/hub', 'CourseHub', 'Your classes: content, assignments, quizzes', 'course'],
     f.results && ['/results', 'Grades and Transcript', 'GPA by term and CGPA', 'award'],
     ['/fees', 'Financial Account', 'Fees, payments and receipts', 'wallet'],
     ['/advisor', 'Advisors', 'Book your advisor', 'advisor'],
@@ -71,6 +72,15 @@ export default function AccountCenter() {
                     <span><b>{d.audit.cgpa ?? '—'}</b><small>CGPA</small></span>
                   </div>
                 </button>
+              )}
+              {hub.data && hub.data.courses.length > 0 && (
+                <div className="card card-pad">
+                  <div className="lbl">This semester · attendance</div>
+                  <ul className="sb-chosen">{hub.data.courses.map((c) => (
+                    <li key={c.code}><button className="ac-crs" onClick={() => nav(`/hub/${encodeURIComponent(c.code)}?tab=attendance`)}><b>{c.code}</b><small className="muted">{c.title}</small></button>
+                      <b className={c.attendance != null && c.attendance < 75 ? 'bad-text' : 'ok-text'}>{c.attendance != null ? `${c.attendance}%` : '—'}</b></li>
+                  ))}</ul>
+                </div>
               )}
               {d.registration && (
                 <div className="card card-pad">

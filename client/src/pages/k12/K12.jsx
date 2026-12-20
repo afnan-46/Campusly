@@ -12,7 +12,8 @@ import '../../registration.css';
 import '../../hub.css';
 import '../../k12.css';
 
-const MARKS = [['P', 'Present'], ['A', 'Absent'], ['T', 'Late'], ['L', 'Leave']];
+const MARKS = [['P', 'Present'], ['A', 'Absent'], ['L', 'Leave']];
+const MARK_NAME = { P: 'Present', A: 'Absent', T: 'Present', L: 'Leave' };
 const DAY_IDX = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const asSections = (periods) => periods.map((p, i) => ({ id: `p${i}`, code: p.subject, label: p.subject, sec: '', meetings: [{ day: p.day, start: p.start, end: p.end }], room: p.room, teacher: p.teacherName }));
 const dd = (s) => { const d = new Date(`${s}T00:00:00`); return `${DAY_IDX[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
@@ -218,8 +219,8 @@ export function FamilyHome() {
               <div className="ac">
                 <section className="card card-pad">
                   <div className="row-between"><h3 className="sec-title">Attendance (last 30 days)</h3><b className={a.percent != null && a.percent < 80 ? 'bad-text' : 'ok-text'}>{a.percent != null ? `${a.percent}%` : '—'}</b></div>
-                  <div className="k-days">{a.recent.slice().reverse().map((r) => <span key={r.date} className={`k-day m-${r.mark}`} title={`${r.date}: ${MARKS.find((x) => x[0] === r.mark)[1]}`}><small>{dd(r.date).split(' ')[0]}</small>{r.mark}</span>)}</div>
-                  <p className="muted small mt-s">{a.absent} absent · {a.late} late in {a.days} school days.</p>
+                  <div className="k-days">{a.recent.slice().reverse().map((r) => <span key={r.date} className={`k-day m-${r.mark}`} title={`${r.date}: ${MARK_NAME[r.mark]}`}><small>{dd(r.date).split(' ')[0]}</small>{r.mark}</span>)}</div>
+                  <p className="muted small mt-s">{a.absent} absent in {a.days} school days.</p>
                 </section>
                 <section className="card card-pad">
                   <div className="row-between"><h3 className="sec-title">Homework</h3><button className="btn sm ghost" onClick={() => nav('/hub')}>ClassHub</button></div>

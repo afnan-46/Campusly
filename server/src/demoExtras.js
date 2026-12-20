@@ -205,6 +205,7 @@ async function ensureDemoExtras() {
   added += await ensureK12Demo(pw);
   added += ensureFeesDemo();
   added += await scale.scaleEwu(pw);
+  added += await scale.scaleEwu2(pw);
   if (added) {
     await store.save();
     console.log(`Demo content: added ${added} item${added === 1 ? '' : 's'} (office staff, reports, messages, results, notices).`);

@@ -47,7 +47,7 @@ export function Terms() {
       <h2>Institutions</h2>
       <ul>
         <li>The institution is responsible for its accounts and for helping its own people with sign-in problems.</li>
-        <li>Plans are paid in advance by bKash or Nagad. When a plan ends, people can still read their information but cannot book or report until it is renewed.</li>
+        <li>Plans are paid in advance online. When a plan ends, people can still read their information but cannot book or report until it is renewed.</li>
       </ul>
       <h2>Changes</h2>
       <p>We may update these terms. Important changes are shown in the app.</p>

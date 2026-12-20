@@ -75,7 +75,7 @@ export default function Pricing() {
               <h2 style={{ marginTop: 38 }}>Common questions</h2>
               <div className="faq">
                 <details><summary>Do students, teachers or parents pay anything?</summary><p>No. Students, teachers and parents use Campusly for free. Only the institution pays for its plan.</p></details>
-                <details><summary>How do we pay?</summary><p>Send the amount by bKash or Nagad, then enter the transaction ID from the SMS when you apply or renew. We check it and activate your plan.</p></details>
+                <details><summary>How do we pay?</summary><p>Pay online with a card or mobile banking. Your plan starts as soon as the payment goes through.</p></details>
                 <details><summary>What happens if our plan ends?</summary><p>Your data stays safe. Students and teachers see that access is paused, and your admin can renew from the Billing page.</p></details>
                 <details><summary>Can we change plans later?</summary><p>Yes. Upgrade or renew any time from Billing. Paying for 6 months saves 5%, and paying for a full year gives you 2 months free.</p></details>
               </div>

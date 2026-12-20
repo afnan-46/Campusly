@@ -3,7 +3,61 @@ import ApptRow from '../../components/ApptRow';
 import { Async, Empty } from '../../components/ui';
 import { useApi } from '../../lib/useApi';
 import { useApp } from '../../context/AppContext';
-import { byDT, firstName, greet, ymd } from '../../lib/format';
+import { byDT, firstName, fmtTime, greet, ymd } from '../../lib/format';
+import '../../hub.css';
+
+const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+// The class running now (or the next one today), with one tap to its attendance and CourseHub.
+function NowTeaching() {
+  const nav = useNavigate();
+  const st = useApi('/hub');
+  const d = st.data;
+  if (!d || d.k12) return null;
+  const now = new Date();
+  const t = hm(now);
+  const today = d.courses.flatMap((c) => (c.meetings || []).filter((m) => m.day === DAY[now.getDay()]).map((m) => ({ ...m, c }))).sort((a, b) => a.start.localeCompare(b.start));
+  const cur = today.find((m) => m.start <= t && t <= m.end);
+  const next = today.find((m) => m.start > t);
+  // No class left today: the next teaching day.
+  let later = null;
+  if (!cur && !next) {
+    for (let k = 1; k <= 7 && !later; k += 1) {
+      const day = DAY[(now.getDay() + k) % 7];
+      const list = d.courses.flatMap((c) => (c.meetings || []).filter((m) => m.day === day).map((m) => ({ ...m, c }))).sort((a, b) => a.start.localeCompare(b.start));
+      if (list.length) later = { ...list[0], when: k === 1 ? 'Tomorrow' : day };
+    }
+  }
+  const show = cur || next || later;
+  const go = (c, tab) => nav(`/hub/${encodeURIComponent(c.code)}${tab ? `?tab=${tab}` : ''}`);
+  return (
+    <>
+      {show ? (
+        <div className={`now-card${cur ? ' live' : ''}`}>
+          <div>
+            <span className={`now-tag${cur ? ' live' : ''}`}>{cur ? `Class now · ${fmtTime(show.start)}–${fmtTime(show.end)}` : `Next class · ${show.when ? `${show.when}, ` : ''}${fmtTime(show.start)}`}</span>
+            <h2>{show.c.code} · {show.c.title}</h2>
+            <p className="muted">{show.c.room || 'Room not set'} · {show.c.students} students</p>
+          </div>
+          <div className="now-actions">
+            <button className="btn" onClick={() => go(show.c, 'attendance')}>Take attendance</button>
+            <button className="btn ghost" onClick={() => go(show.c)}>Open CourseHub</button>
+          </div>
+        </div>
+      ) : null}
+      {today.length > 0 && (
+        <div className="today-strip">
+          {today.map((m, i) => (
+            <button key={i} className={`today-cls${m === cur ? ' on' : ''}${m.end < t ? ' done' : ''}`} onClick={() => go(m.c, 'attendance')}>
+              <small>{fmtTime(m.start)}</small><b>{m.c.code}</b><small className="muted">{m.c.room}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function FacultyHome() {
   const { user } = useApp();
@@ -20,6 +74,7 @@ export default function FacultyHome() {
         const upcoming = mine.filter((a) => a.status === 'Confirmed' && !a.past && a.date !== today).sort(byDT).slice(0, 3);
         return (
           <>
+            <NowTeaching />
             <div className="greet"><h1>{greet()}, {firstName(user)}</h1>
               <p>{pend.length ? `${pend.length} ${pend.length === 1 ? 'request needs' : 'requests need'} your reply.` : 'No requests waiting.'}{todays.length ? ` ${todays.length} ${todays.length === 1 ? 'meeting' : 'meetings'} today.` : ''}</p></div>
             <div className="actions2">

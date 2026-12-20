@@ -73,11 +73,61 @@ router.get('/', (req, res) => {
     const items = itemsOf(req.inst, c.code);
     const due = items.filter((h) => h.kind === 'task' && h.due && new Date(h.due) > now && (req.user.role !== 'student' || !(h.submissions || []).some((s) => s.studentId === req.user.id)));
     const f = store.userById(c.facultyId);
-    return { code: c.code, title: c.title, teacher: f ? f.name : '', posts: items.filter((h) => h.kind === 'post').length,
+    return { code: c.code, title: c.title, teacher: f ? f.name : '', meetings: c.meetings || [], room: c.room || '', students: studentsOf(req.inst, c.code).length,
+      attendance: req.user.role === 'student' ? attendanceRow(req, c.code, req.user).percent : null, posts: items.filter((h) => h.kind === 'post').length,
       latest: items.filter((h) => h.kind === 'post').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.title || '',
       due: due.length, nextDue: due.sort((a, b) => a.due.localeCompare(b.due))[0] || null };
   });
   res.json({ k12: isK12(req.inst), courses: list.map((c) => ({ ...c, nextDue: c.nextDue ? { title: c.nextDue.title, due: c.nextDue.due } : null })) });
+});
+
+// ---- Class attendance (universities: per course; schools use /api/k12) ----
+// One sheet per course: a column per class day, P or A for each student, and each student's percentage.
+const today = () => new Date(Date.now() + 6 * 3600e3).toISOString().slice(0, 10);
+const daysOf = (req, code) => store.db.attendance.filter((a) => a.institutionId === req.inst.id && a.course === code).sort((a, b) => a.date.localeCompare(b.date));
+function attendanceRow(req, code, s) {
+  const days = daysOf(req, code).filter((d) => d.marks[s.id]);
+  const present = days.filter((d) => d.marks[s.id] === 'P').length;
+  return { percent: days.length ? Math.round((present / days.length) * 100) : null, present, absent: days.length - present, classes: days.length };
+}
+function sheet(req, code, teacher) {
+  const days = daysOf(req, code);
+  const list = teacher ? studentsOf(req.inst, code).sort((a, b) => String(a.sid).localeCompare(String(b.sid))) : [req.user];
+  return {
+    today: today(), dates: days.map((d) => d.date),
+    students: list.map((u) => ({ id: u.id, name: u.name, sid: u.sid, marks: days.map((d) => d.marks[u.id] || null), ...attendanceRow(req, code, u) })),
+  };
+}
+router.get('/:code/attendance', (req, res) => {
+  const { course, teacher } = access(req, req.params.code);
+  res.json({ teacher, ...sheet(req, course.code, teacher) });
+});
+// PUT /api/hub/:code/attendance  { date, marks: { studentId: 'P'|'A' } }  Teacher; not for future days.
+router.put('/:code/attendance', (req, res) => {
+  const { course, teacher } = access(req, req.params.code);
+  if (!teacher) throw new HttpError(403, 'Only the teacher takes attendance.');
+  const b = req.body || {};
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') ? b.date : today();
+  if (date > today()) throw new HttpError(400, 'You cannot take attendance for a future day.');
+  const marks = {};
+  studentsOf(req.inst, course.code).forEach((s) => { marks[s.id] = (b.marks || {})[s.id] === 'A' ? 'A' : 'P'; });
+  let d = store.db.attendance.find((a) => a.institutionId === req.inst.id && a.course === course.code && a.date === date);
+  if (!d) { d = { id: store.newId(), institutionId: req.inst.id, course: course.code, date }; store.db.attendance.push(d); }
+  Object.assign(d, { marks, by: req.user.id, at: store.now() });
+  store.save();
+  res.json({ ok: true, absent: Object.values(marks).filter((m) => m === 'A').length, ...sheet(req, course.code, true) });
+});
+// GET /api/hub/:code/attendance.csv  The whole sheet for Excel.
+router.get('/:code/attendance.csv', (req, res) => {
+  const { course, teacher } = access(req, req.params.code);
+  if (!teacher) throw new HttpError(403, 'Only the teacher can download the sheet.');
+  const sh = sheet(req, course.code, true);
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const lines = [['ID', 'Name', ...sh.dates, 'Present', 'Absent', 'Percent'].map(q).join(',')];
+  sh.students.forEach((s) => lines.push([s.sid, s.name, ...s.marks.map((m) => m || ''), s.present, s.absent, s.percent == null ? '' : `${s.percent}%`].map(q).join(',')));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${course.code}-attendance.csv"`);
+  res.send(`\uFEFF${lines.join('\r\n')}`);
 });
 
 // GET /api/hub/:code  Everything in one course.

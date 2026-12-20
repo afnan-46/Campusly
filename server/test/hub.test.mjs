@@ -79,3 +79,24 @@ test('ClassHub at a school: homework and notices; students cannot start discussi
   assert.ok(list.data.courses.some((c) => c.code === 'MATH-8'));
   assert.equal((await call('POST', '/hub/MATH-8/items', { token: ayan, body: { kind: 'thread', title: 'Hello' } })).status, 403);
 });
+
+test('course attendance: the teacher marks today, students see their percentage, the sheet downloads', async () => {
+  const mahfuz = await login(ewu, 'mahfuz.rahman@ewubd.edu', 'faculty123');
+  const sh = await call('GET', '/hub/CSE347/attendance', { token: mahfuz });
+  assert.equal(sh.data.teacher, true);
+  assert.ok(sh.data.dates.length > 3, 'demo history');
+  const nid = store.db.users.find((u) => u.sid === '2023-1-60-145').id;
+  const put = await call('PUT', '/hub/CSE347/attendance', { token: mahfuz, body: { marks: { [nid]: 'A' } } });
+  assert.equal(put.status, 200, put.data.message);
+  assert.equal(put.data.absent, 1);
+  const nusrat = await login(ewu, '2023-1-60-145', 'student123');
+  const me = await call('GET', '/hub/CSE347/attendance', { token: nusrat });
+  assert.equal(me.data.students.length, 1);
+  assert.ok(me.data.students[0].percent < 100);
+  assert.equal((await call('PUT', '/hub/CSE347/attendance', { token: nusrat, body: {} })).status, 403);
+  const csv = await fetch(`${base}/hub/CSE347/attendance.csv`, { headers: { Authorization: `Bearer ${mahfuz}` } });
+  assert.equal(csv.status, 200);
+  assert.match(await csv.text(), /"ID","Name"/);
+  const list = await call('GET', '/hub', { token: nusrat });
+  assert.ok(list.data.courses.find((c) => c.code === 'CSE347').attendance != null);
+});

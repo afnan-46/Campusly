@@ -165,7 +165,9 @@ async function scaleEwu(pw) {
       const sid = `${year}-${1 + (k % 3)}-${num}-${String(200 + k).padStart(3, '0')}`;
       if (users().some((u) => u.sid === sid)) continue;
       const female = (n * 7) % 3 === 0;
-      const name = `${(female ? FEMALE : MALE)[(n * 5) % (female ? FEMALE.length : MALE.length)]} ${LAST[(n * 11) % LAST.length]}`;
+      const first = female ? FEMALE : MALE;
+      const lasts = female ? LAST : LAST.filter((l) => !['Akter', 'Sultana', 'Begum'].includes(l));
+      const name = `${first[n % first.length]} ${lasts[(n * 7 + Math.floor(n / first.length)) % lasts.length]}`;
       const now = courses ? [courses[2][0], courses[3][0]] : cseNow.slice(k % 2, (k % 2) + 3);
       const s = { id: store.newId(), institutionId: ewu.id, role: 'student', status: 'active', isDemo: true, emailVerified: true, createdAt: ago(500), passwordHash: stPw,
         name, sid, email: `${sid}@std.ewubd.edu`, dept, advisorId: ts[k % ts.length].id, courses: now };
@@ -201,4 +203,81 @@ async function scaleEwu(pw) {
   return added;
 }
 
-module.exports = { removeDemoSchools, scaleEwu };
+
+// More teachers and this semester's courses, class times for every course, and six weeks of attendance.
+const MORE = {
+  CSE: [['Dr. Kamrul Hasan', 'Associate Professor, CSE'], ['Nazia Tabassum', 'Lecturer, CSE'], [['CSE207', 'Data Structures'], ['CSE360', 'Computer Architecture']]],
+  EEE: [['Dr. Rafiqul Islam', 'Professor, EEE'], ['Sumaiya Kabir', 'Lecturer, EEE'], [['EEE221', 'Electromagnetic Fields'], ['EEE231', 'Electrical Machines I']]],
+  ECE: [['Dr. Habibur Rahman', 'Associate Professor, ECE'], ['Tasnuva Alam', 'Lecturer, ECE'], [['ECE221', 'Digital Logic'], ['ECE231', 'Signals and Systems']]],
+  BBA: [['Dr. Shahidul Islam', 'Professor, BBA'], ['Farjana Yasmin', 'Lecturer, BBA'], [['HRM201', 'Human Resource Management'], ['MIS201', 'Management Information Systems']]],
+  Economics: [['Dr. Mustafizur Rahman', 'Professor, Economics'], ['Nusrat Jahan Mim', 'Lecturer, Economics'], [['ECO221', 'Money and Banking'], ['ECO231', 'Public Finance']]],
+  English: [['Dr. Rubina Khan', 'Associate Professor, English'], ['Mashrur Ahmed', 'Lecturer, English'], [['ENG231', 'American Literature'], ['ENG241', 'Sociolinguistics']]],
+  Pharmacy: [['Dr. Selim Reza', 'Professor, Pharmacy'], ['Afsana Mimi', 'Lecturer, Pharmacy'], [['PHR221', 'Biochemistry'], ['PHR231', 'Microbiology']]],
+  'Civil Engineering': [['Dr. Anisur Rahman', 'Associate Professor, Civil Engineering'], ['Tanjim Hossain', 'Lecturer, Civil Engineering'], [['CE221', 'Fluid Mechanics'], ['CE231', 'Concrete Technology']]],
+  Law: [['Dr. Mahbuba Nasreen', 'Professor, Law'], ['Rezaul Karim', 'Lecturer, Law'], [['LAW221', 'Family Law'], ['LAW231', 'Company Law']]],
+  Mathematics: [['Dr. Abdul Hakim', 'Professor, Mathematics'], ['Shaila Parvin', 'Lecturer, Mathematics'], [['MAT231', 'Differential Equations'], ['MAT241', 'Probability Theory']]],
+};
+const JS_DAY = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+async function scaleEwu2(pw) {
+  const db = store.db;
+  const ewu = db.institutions.find((i) => i.shortName === 'EWU' && db.users.some((u) => u.institutionId === i.id && u.isDemo));
+  if (!ewu || ewu.demoScale2) return 0;
+  ewu.demoScale2 = true;
+  let added = 0;
+  const fPw = await pw('faculty');
+  const mine = (u) => u.institutionId === ewu.id;
+  const emailOf = (name) => `${name.replace(/^Dr\.\s*/, '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(/\s+/).join('.')}@ewubd.edu`;
+  for (const [dept, [a, b, courses]] of Object.entries(MORE)) {
+    const fs = [a, b].map(([name, title]) => {
+      let f = db.users.find((u) => mine(u) && u.email === emailOf(name));
+      if (!f) {
+        f = { id: store.newId(), institutionId: ewu.id, role: 'faculty', status: 'active', isDemo: true, emailVerified: true, createdAt: ago(600), passwordHash: fPw,
+          name, email: emailOf(name), title, dept, room: `Room ${400 + added}`, hours: [{ _id: store.newId(), day: 2, start: '14:00', end: '15:00' }] };
+        db.users.push(f); added += 1;
+      }
+      return f;
+    });
+    courses.forEach(([code, title], i) => {
+      if (!db.catalog.some((c) => c.institutionId === ewu.id && c.code === code)) db.catalog.push({ id: store.newId(), institutionId: ewu.id, code, title, credits: 3, dept, prereqs: [], description: '', createdAt: ago(900) });
+      if (!db.courses.some((c) => c.institutionId === ewu.id && c.code === code)) { db.courses.push({ institutionId: ewu.id, code, title, section: '1', facultyId: fs[i].id }); added += 1; }
+      db.users.filter((u) => mine(u) && u.role === 'student' && u.dept === dept && (u.courses || []).length < 4 && !u.courses.includes(code)).forEach((u, k) => { if (k % 2 === i % 2 || dept !== 'CSE') u.courses = [...u.courses, code]; });
+    });
+  }
+  // Class times: two days a week, never two classes at once for one teacher.
+  const busy = {};
+  const pairs = [['Sun', 'Tue'], ['Mon', 'Wed'], ['Sat', 'Thu']];
+  const slots = [['08:30', '10:00'], ['10:10', '11:40'], ['11:50', '13:20'], ['13:30', '15:00'], ['15:10', '16:40']];
+  db.courses.filter((c) => c.institutionId === ewu.id).forEach((c, n) => {
+    if (c.meetings && c.meetings.length) return;
+    for (let k = 0; k < 15; k += 1) {
+      const p = pairs[(n + k) % 3]; const t = slots[(n * 2 + k) % 5];
+      const key = `${c.facultyId}:${p[0]}:${t[0]}`;
+      if (busy[key]) continue;
+      busy[key] = busy[`${c.facultyId}:${p[1]}:${t[0]}`] = true;
+      c.meetings = p.map((day) => ({ day, start: t[0], end: t[1] }));
+      c.room = `Room ${200 + ((n * 37) % 500)}`;
+      break;
+    }
+  });
+  // Six weeks of attendance: most students present, a few often absent.
+  const bdNow = new Date(Date.now() + 6 * 3600e3);
+  db.courses.filter((c) => c.institutionId === ewu.id && c.meetings).forEach((c) => {
+    const days = new Set(c.meetings.map((m) => JS_DAY[m.day]));
+    const studs = db.users.filter((u) => mine(u) && u.role === 'student' && (u.courses || []).includes(c.code));
+    if (!studs.length) return;
+    for (let d = 42; d >= 1; d -= 1) {
+      const dt = new Date(bdNow.getTime() - d * 86400e3);
+      if (!days.has(dt.getUTCDay())) continue;
+      const date = dt.toISOString().slice(0, 10);
+      if (db.attendance.some((a) => a.institutionId === ewu.id && a.course === c.code && a.date === date)) continue;
+      const marks = {};
+      studs.forEach((s, i) => { const weak = i % 7 === 3; marks[s.id] = (weak ? (d + i) % 3 === 0 : (d * 7 + i * 13) % 11 === 0) ? 'A' : 'P'; });
+      db.attendance.push({ id: store.newId(), institutionId: ewu.id, course: c.code, date, marks, by: c.facultyId, at: dt.toISOString() });
+      added += 1;
+    }
+  });
+  return added;
+}
+
+module.exports = { removeDemoSchools, scaleEwu, scaleEwu2 };

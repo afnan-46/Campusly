@@ -101,3 +101,4 @@ div.sb-sec{cursor:default}
 .au-cr{color:var(--muted)}
 .au-g{color:var(--muted);text-align:right}
 @media (max-width:560px){.au-rows li{grid-template-columns:10px minmax(0,1fr) 44px}.au-g{grid-column:2/4;text-align:left;font-size:.8125rem}}
+.ac-crs{background:none;border:0;padding:0;text-align:left;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;min-width:0}

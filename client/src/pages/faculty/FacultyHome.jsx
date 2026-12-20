@@ -1,104 +1,102 @@
 import { useNavigate } from 'react-router-dom';
-import ApptRow from '../../components/ApptRow';
-import { Async, Empty } from '../../components/ui';
+import Icon from '../../components/Icon';
 import { useApi } from '../../lib/useApi';
 import { useApp } from '../../context/AppContext';
-import { byDT, firstName, fmtTime, greet, ymd } from '../../lib/format';
+import { firstName, fmtTime, greet } from '../../lib/format';
 import '../../hub.css';
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const DOW = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
-// The class running now (or the next one today), with one tap to its attendance and CourseHub.
-function NowTeaching() {
+// Teacher home: the class on now (or next), today's classes and office hours in order, and what needs a reply.
+export default function FacultyHome() {
+  const { user } = useApp();
   const nav = useNavigate();
-  const st = useApi('/hub');
-  const d = st.data;
-  if (!d || d.k12) return null;
+  const hub = useApi('/hub');
+  const appts = useApi('/appointments');
+  const msgs = useApi('/messages');
   const now = new Date();
   const t = hm(now);
-  const today = d.courses.flatMap((c) => (c.meetings || []).filter((m) => m.day === DAY[now.getDay()]).map((m) => ({ ...m, c }))).sort((a, b) => a.start.localeCompare(b.start));
-  const cur = today.find((m) => m.start <= t && t <= m.end);
-  const next = today.find((m) => m.start > t);
-  // No class left today: the next teaching day.
-  let later = null;
-  if (!cur && !next) {
-    for (let k = 1; k <= 7 && !later; k += 1) {
-      const day = DAY[(now.getDay() + k) % 7];
-      const list = d.courses.flatMap((c) => (c.meetings || []).filter((m) => m.day === day).map((m) => ({ ...m, c }))).sort((a, b) => a.start.localeCompare(b.start));
-      if (list.length) later = { ...list[0], when: k === 1 ? 'Tomorrow' : day };
+  const courses = (hub.data && hub.data.courses) || [];
+  const k12 = hub.data && hub.data.k12;
+  const on = (day) => courses.flatMap((c) => (c.meetings || []).filter((m) => m.day === day).map((m) => ({ ...m, c })));
+  const classes = on(DAY[now.getDay()]);
+  const hours = (user.hours || []).filter((h) => Number(h.day) === now.getDay()).map((h) => ({ start: h.start, end: h.end, hour: true }));
+  const today = [...classes, ...hours].sort((a, b) => a.start.localeCompare(b.start));
+  const cur = classes.find((m) => m.start <= t && t <= m.end);
+  let show = cur || classes.filter((m) => m.start > t).sort((a, b) => a.start.localeCompare(b.start))[0];
+  if (!show) {
+    for (let k = 1; k <= 7 && !show; k += 1) {
+      const d = DAY[(now.getDay() + k) % 7];
+      const list = on(d).sort((a, b) => a.start.localeCompare(b.start));
+      if (list.length) show = { ...list[0], when: k === 1 ? 'Tomorrow' : d };
     }
   }
-  const show = cur || next || later;
-  const go = (c, tab) => nav(`/hub/${encodeURIComponent(c.code)}${tab ? `?tab=${tab}` : ''}`);
+  const go = (c, tab) => nav(k12 ? '/attendance' : `/hub/${encodeURIComponent(c.code)}${tab ? `?tab=${tab}` : ''}`);
+  const all = (appts.data && appts.data.appointments) || [];
+  const pend = all.filter((a) => a.status === 'Pending' && !a.past).length;
+  const record = all.filter((a) => a.status === 'Confirmed' && a.past).length;
+  const booked = all.filter((a) => a.status === 'Confirmed' && !a.past && new Date(`${a.date}T00:00:00`).toDateString() === now.toDateString()).length;
+  const mark = courses.reduce((n, c) => n + (c.toMark || 0), 0);
+  const markCourse = courses.slice().sort((a, b) => (b.toMark || 0) - (a.toMark || 0))[0];
+  const needs = [
+    ['Meeting requests', pend, () => nav('/schedule#requests')],
+    ['Work to mark', mark, () => markCourse && nav(`/hub/${encodeURIComponent(markCourse.code)}?tab=task`)],
+    ['Meetings to record', record, () => nav('/schedule#record')],
+    ['Unread messages', (msgs.data && msgs.data.unread) || 0, () => nav('/messages')],
+  ];
+  const nClasses = classes.length;
   return (
-    <>
-      {show ? (
+    <div className="fh">
+      <div className="fh-hello">
+        <h1>{greet()}, {firstName(user)}</h1>
+        <p className="muted">{now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} · {nClasses ? `${nClasses} ${nClasses === 1 ? 'class' : 'classes'} today` : 'No classes today'}</p>
+      </div>
+
+      {show && (
         <div className={`now-card${cur ? ' live' : ''}`}>
           <div>
             <span className={`now-tag${cur ? ' live' : ''}`}>{cur ? `Class now · ${fmtTime(show.start)}–${fmtTime(show.end)}` : `Next class · ${show.when ? `${show.when}, ` : ''}${fmtTime(show.start)}`}</span>
             <h2>{show.c.code} · {show.c.title}</h2>
-            <p className="muted">{show.c.room || 'Room not set'} · {show.c.students} students</p>
+            <p className="muted">{show.c.room || 'Room not set'} · {show.c.students} students{cur ? ` · ${show.c.takenToday ? 'attendance taken' : 'attendance not taken'}` : ''}</p>
           </div>
           <div className="now-actions">
-            <button className="btn" onClick={() => go(show.c, 'attendance')}>Take attendance</button>
-            <button className="btn ghost" onClick={() => go(show.c)}>Open CourseHub</button>
+            <button className="btn" onClick={() => go(show.c, 'attendance')}>{cur && show.c.takenToday ? 'Edit attendance' : 'Take attendance'}</button>
+            {!k12 && <button className="btn ghost" onClick={() => go(show.c)}>CourseHub</button>}
           </div>
         </div>
-      ) : null}
-      {today.length > 0 && (
-        <div className="today-strip">
-          {today.map((m, i) => (
-            <button key={i} className={`today-cls${m === cur ? ' on' : ''}${m.end < t ? ' done' : ''}`} onClick={() => go(m.c, 'attendance')}>
-              <small>{fmtTime(m.start)}</small><b>{m.c.code}</b><small className="muted">{m.c.room}</small>
-            </button>
-          ))}
-        </div>
       )}
-    </>
-  );
-}
 
-export default function FacultyHome() {
-  const { user } = useApp();
-  const nav = useNavigate();
-  const state = useApi('/appointments');
-  return (
-    <Async state={state}>
-      {(d) => {
-        const mine = d.appointments;
-        const pend = mine.filter((a) => a.status === 'Pending' && !a.past).sort(byDT);
-        const need = mine.filter((a) => a.status === 'Confirmed' && a.past).sort(byDT);
-        const today = ymd(new Date());
-        const todays = mine.filter((a) => a.status === 'Confirmed' && !a.past && a.date === today).sort(byDT);
-        const upcoming = mine.filter((a) => a.status === 'Confirmed' && !a.past && a.date !== today).sort(byDT).slice(0, 3);
-        return (
-          <>
-            <NowTeaching />
-            <div className="greet"><h1>{greet()}, {firstName(user)}</h1>
-              <p>{pend.length ? `${pend.length} ${pend.length === 1 ? 'request needs' : 'requests need'} your reply.` : 'No requests waiting.'}{todays.length ? ` ${todays.length} ${todays.length === 1 ? 'meeting' : 'meetings'} today.` : ''}</p></div>
-            <div className="actions2">
-              <button className="actionbtn" onClick={() => nav('/schedule')}><span className="ai"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg></span><span><b>My schedule</b><small>All meetings</small></span></button>
-              <button className="actionbtn" onClick={() => nav('/hours')}><span className="ai"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span><span><b>Office hours</b><small>When students can book you</small></span></button>
-            </div>
-
-            <div className="sectitle" id="waiting"><h2>Waiting for you{pend.length ? ` (${pend.length})` : ''}</h2></div>
-            <div className="plain-list">{pend.length ? pend.map((a) => <ApptRow key={a.id} a={a} who="faculty" onChanged={state.reload} />) : <Empty text="No pending requests. New ones show up here." />}</div>
-
-            {need.length > 0 && (<>
-              <div className="sectitle"><h2>Record the outcome</h2><span className="hint">These meetings have passed.</span></div>
-              <div className="plain-list">{need.map((a) => <ApptRow key={a.id} a={a} who="faculty" onChanged={state.reload} />)}</div>
-            </>)}
-
-            <div className="sectitle"><h2>Later today</h2><button className="link small" onClick={() => nav('/schedule')}>Full schedule</button></div>
-            <div className="plain-list">{todays.length ? todays.map((a) => <ApptRow key={a.id} a={a} who="faculty" onChanged={state.reload} />) : <Empty text="No more confirmed meetings today." />}</div>
-            {upcoming.length > 0 && (<>
-              <div className="sectitle"><h2>Next few days</h2></div>
-              <div className="plain-list">{upcoming.map((a) => <ApptRow key={a.id} a={a} who="faculty" onChanged={state.reload} />)}</div>
-            </>)}
-          </>
-        );
-      }}
-    </Async>
+      <div className="fh-cols">
+        <section className="card card-pad">
+          <h3 className="sec-title">Today</h3>
+          {today.length ? (
+            <ul className="fh-tl">
+              {today.map((m, i) => {
+                const state = m.end < t ? 'done' : m.start <= t ? 'now' : 'later';
+                return (
+                  <li key={i}>
+                    <button className={`fh-tl-row ${state}`} onClick={() => (m.hour ? nav('/schedule') : go(m.c, 'attendance'))}>
+                      <span className="fh-dot" /><span className="fh-time">{fmtTime(m.start)}</span>
+                      <b>{m.hour ? 'Office hour' : m.c.code}</b>
+                      <small className="muted">{m.hour ? `${booked} booked` : state === 'now' ? 'Now' : state === 'done' ? (m.c.takenToday ? 'Attendance taken' : 'Attendance not taken') : m.c.room}</small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="muted">Nothing scheduled today.</p>}
+        </section>
+        <section className="card card-pad">
+          <h3 className="sec-title">Needs you</h3>
+          <ul className="fh-needs">
+            {needs.map(([label, n, onClick]) => (
+              <li key={label}><button onClick={onClick} disabled={!n}><span>{label}</span>{n ? <span className="fh-n">{n}</span> : <span className="muted small">None</span>}{n ? <Icon name="arrowr" size={16} /> : null}</button></li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </div>
   );
 }

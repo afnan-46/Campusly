@@ -74,7 +74,9 @@ router.get('/', (req, res) => {
     const due = items.filter((h) => h.kind === 'task' && h.due && new Date(h.due) > now && (req.user.role !== 'student' || !(h.submissions || []).some((s) => s.studentId === req.user.id)));
     const f = store.userById(c.facultyId);
     return { code: c.code, title: c.title, teacher: f ? f.name : '', meetings: c.meetings || [], room: c.room || '', students: studentsOf(req.inst, c.code).length,
-      attendance: req.user.role === 'student' ? attendanceRow(req, c.code, req.user).percent : null, posts: items.filter((h) => h.kind === 'post').length,
+      attendance: req.user.role === 'student' ? attendanceRow(req, c.code, req.user).percent : null,
+      takenToday: req.user.role !== 'student' && store.db.attendance.some((a) => a.institutionId === req.inst.id && a.course === c.code && a.date === today()),
+      toMark: req.user.role !== 'student' ? items.filter((h) => h.kind === 'task').reduce((n, h) => n + (h.submissions || []).filter((x) => x.score == null && x.at).length, 0) : 0, posts: items.filter((h) => h.kind === 'post').length,
       latest: items.filter((h) => h.kind === 'post').sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.title || '',
       due: due.length, nextDue: due.sort((a, b) => a.due.localeCompare(b.due))[0] || null };
   });
